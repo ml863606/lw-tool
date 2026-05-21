@@ -215,7 +215,8 @@ const buildUseCaseGraph = (
   actorIconStyle: "drawio" | "visio",
   fontFamily: string,
   fontSize: number,
-  actorHandleOffset: number
+  actorHandleOffset: number,
+  usecaseGap: number
 ): { nodes: Node[]; edges: Edge[] } => {
   const nodes: Node[] = [];
   const edges: Edge[] = [];
@@ -262,7 +263,7 @@ const buildUseCaseGraph = (
   const centerX = 420;
   const rightX = 760;
   const centerTop = 120;
-  const centerGap = 180;
+  const centerGap = usecaseGap;
 
   const moduleNodeIdByName = new Map<string, string>();
   const moduleY = new Map<string, number>();
@@ -441,10 +442,6 @@ const buildUseCaseGraph = (
         style: {
           stroke: "#111827",
           strokeWidth: 1.5
-        },
-        markerEnd: {
-          type: MarkerType.ArrowClosed,
-          color: "#111827"
         }
       });
     });
@@ -461,6 +458,7 @@ export const UseCaseGenerator = () => {
   const [moduleEllipseSize, setModuleEllipseSize] = useState<EllipseSize>({ width: 188, height: 88 });
   const [functionEllipseSize, setFunctionEllipseSize] = useState<EllipseSize>({ width: 122, height: 33 });
   const [functionGap, setFunctionGap] = useState(5);
+  const [usecaseGap, setUsecaseGap] = useState(180);
   const [unifiedFunctionWidth, setUnifiedFunctionWidth] = useState(true);
   const [actorIconStyle, setActorIconStyle] = useState<"drawio" | "visio">("drawio");
   const [fontFamily, setFontFamily] = useState("SimSun");
@@ -485,14 +483,15 @@ export const UseCaseGenerator = () => {
         actorIconStyle,
         fontFamily,
         fontSize,
-        actorHandleOffset
+        actorHandleOffset,
+        usecaseGap
       );
 
       setNodes(graph.nodes);
       setEdges(graph.edges);
       setErrorMessage("");
     },
-    [normalizedSizes.functionSize, normalizedSizes.moduleSize, functionGap, unifiedFunctionWidth, actorIconStyle, fontFamily, fontSize, actorHandleOffset]
+    [normalizedSizes.functionSize, normalizedSizes.moduleSize, functionGap, unifiedFunctionWidth, actorIconStyle, fontFamily, fontSize, actorHandleOffset, usecaseGap]
   );
 
   const handleGenerate = () => {
@@ -504,7 +503,15 @@ export const UseCaseGenerator = () => {
   };
 
   const handleBeautyLayout = () => {
-    handleGenerate();
+    setModuleEllipseSize({ width: 188, height: 88 });
+    setUsecaseGap(180);
+    setActorHandleOffset(40);
+  };
+
+  const handleCompactLayout = () => {
+    setModuleEllipseSize({ width: 120, height: 40 });
+    setUsecaseGap(60);
+    setActorHandleOffset(20);
   };
 
   const handleReset = () => {
@@ -512,6 +519,7 @@ export const UseCaseGenerator = () => {
     setModuleEllipseSize({ width: 188, height: 88 });
     setFunctionEllipseSize({ width: 122, height: 33 });
     setFunctionGap(5);
+    setUsecaseGap(180);
     setUnifiedFunctionWidth(true);
     setActorIconStyle("drawio");
     setFontFamily("SimSun");
@@ -564,6 +572,9 @@ export const UseCaseGenerator = () => {
           <button type="button" onClick={handleBeautyLayout}>
             一键美化
           </button>
+          <button type="button" onClick={handleCompactLayout}>
+            一键紧凑排版
+          </button>
           <button type="button" onClick={handleGenerate}>
             生成用例图
           </button>
@@ -608,6 +619,16 @@ export const UseCaseGenerator = () => {
                 onChange={(event) =>
                   setModuleEllipseSize((prev) => ({ ...prev, height: event.target.value === "" ? 0 : Number(event.target.value) }))
                 }
+                style={{ width: "100%", padding: "4px 8px", borderRadius: "4px", border: "1px solid #d1d5db", boxSizing: "border-box" }}
+              />
+              <span style={{ color: "#4b5563" }}>px</span>
+            </label>
+            <label style={{ display: "grid", gridTemplateColumns: "100px 1fr 30px", alignItems: "center", gap: "8px", fontSize: "12px" }}>
+              <span>用例纵向间隔</span>
+              <input
+                type="number"
+                value={usecaseGap}
+                onChange={(event) => setUsecaseGap(event.target.value === "" ? 0 : Number(event.target.value))}
                 style={{ width: "100%", padding: "4px 8px", borderRadius: "4px", border: "1px solid #d1d5db", boxSizing: "border-box" }}
               />
               <span style={{ color: "#4b5563" }}>px</span>

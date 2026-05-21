@@ -42,23 +42,29 @@ const defaultJson = JSON.stringify({
     {
       "name": "员工管理",
       "module": [
-        "员工信息",
+        "添加员工",
+        "修改员工",
+        "查询员工",
         "员工登录"
       ]
     },
     {
       "name": "分类管理",
       "module": [
-        "分类信息"
+        "添加分类",
+        "修改分类",
+        "查询分类"
       ]
     },
     {
       "name": "菜品管理",
       "module": [
-        "菜品信息",
-        "菜品图片",
+        "添加菜品",
+        "修改菜品",
+        "查询菜品",
         "规格配置",
-        "售卖状态"
+        "售卖状态",
+        "菜品图片"
       ]
     },
     {
@@ -99,7 +105,9 @@ const defaultJson = JSON.stringify({
     {
       "name": "敏感词管理",
       "module": [
-        "敏感词库",
+        "添加敏感词",
+        "修改敏感词",
+        "查询敏感词",
         "拦截规则"
       ]
     },
@@ -503,9 +511,8 @@ export const ModuleGeneratorV2 = () => {
       prevNodes.map((node) => {
         if (node.id !== nodeId) return node;
         const kind = node.data.kind;
-        const fontSize = nodeStyle.fontSize - 4;
-        const width = kind === "function" ? (fontSize + 12) : calcNodeWidth(normalized);
-        const height = calcNodeHeight(normalized, kind);
+        const level = node.data.level;
+        const size = calcNodeSizeCompact(normalized, kind, level, nodeStyle);
 
         return {
           ...node,
@@ -515,13 +522,13 @@ export const ModuleGeneratorV2 = () => {
           },
           style: {
             ...node.style,
-            width,
-            height
+            width: size.width,
+            height: size.height
           }
         };
       })
     );
-  }, [nodeStyle.functionWidth]);
+  }, [nodeStyle]);
 
   const handleExportPng = useCallback(async () => {
     const target = document.getElementById("diagram-export-target");
