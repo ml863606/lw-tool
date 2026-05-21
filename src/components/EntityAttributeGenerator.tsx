@@ -355,7 +355,7 @@ const layoutEntityCluster = (
 
   const overrides = options.layoutOverrides?.[entity.tableName];
   const attributeCount = entity.fields.length;
-  const directionsCount = overrides?.directionsCount ?? (attributeCount <= 2 ? 2 : attributeCount <= 5 ? 3 : 4);
+  const directionsCount = overrides?.directionsCount ?? Math.min(4, Math.max(1, attributeCount));
   
   const maxAttrsPerSide = Math.ceil(attributeCount / directionsCount);
   const recommendedEdgeLength = attributeCount <= 8 ? 20 : Math.max(60, 40 + (maxAttrsPerSide - 1) * 20);
