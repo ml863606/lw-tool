@@ -550,7 +550,7 @@ export const UseCaseGenerator = () => {
 
     const dataUrl = await toPng(target, {
       cacheBust: true,
-      backgroundColor: "#f3f4f6",
+      backgroundColor: "#ffffff",
       pixelRatio: 2
     });
 
