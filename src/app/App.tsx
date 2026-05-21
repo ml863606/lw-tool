@@ -1,0 +1,418 @@
+import { useCallback, useState } from "react";
+import { Edge, Node, NodeChange, OnNodesChange, applyNodeChanges } from "reactflow";
+import { toPng } from "html-to-image";
+import { InputPanel } from "../components/InputPanel";
+import { DiagramCanvas } from "../components/DiagramCanvas";
+import { SqlTableGenerator } from "../components/SqlTableGenerator";
+import { UseCaseGenerator } from "../components/UseCaseGenerator";
+import { ErGenerator } from "../components/ErGenerator";
+import { EntityAttributeGenerator } from "../components/EntityAttributeGenerator";
+import { Toolbar } from "../components/Toolbar";
+import { buildLayout } from "../core/layout";
+import { parseModuleTree } from "../core/parser";
+import { treeToGraph } from "../core/transformer";
+import { defaultNodeStyle, NodeKind, NodeStyleConfig } from "../core/types";
+import { exportToVisio } from "../core/visio-exporter";
+
+const defaultJson = JSON.stringify({
+  sys_name: "高校毕业生去向跟踪与统计系统",
+  platform: [
+    {
+      name: "管理员(PC端)",
+      module: ["登录中心", "学院管理", "辅导员管理", "专业管理", "去向类型管理", "毕业生档案管理", "数据统计分析"]
+    },
+    {
+      name: "辅导员(PC端)",
+      module: ["登录中心", "毕业生信息管理"]
+    }
+  ]
+}, null, 2);
+
+type NodeData = {
+  label: string;
+  level: number;
+  kind: NodeKind;
+};
+
+type GeneratorTab = "module" | "usecase" | "table" | "er" | "ea";
+
+const TAB_ITEMS: Array<{ key: GeneratorTab; label: string }> = [
+  { key: "module", label: "功能模块图" },
+  { key: "usecase", label: "用例图" },
+  { key: "table", label: "三线表生成" },
+  { key: "er", label: "ER图生成" },
+  { key: "ea", label: "实体属性图" }
+];
+
+type TreeLayoutNode = {
+  id: string;
+  width: number;
+  height: number;
+  level: number;
+  subtreeWidth: number;
+  children: TreeLayoutNode[];
+};
+
+const calcNodeWidth = (label: string): number => {
+  const minWidth = 96;
+  const maxWidth = 220;
+  return Math.min(maxWidth, Math.max(minWidth, label.length * 18));
+};
+
+const calcNodeHeight = (label: string, kind: NodeKind): number => {
+  if (kind === "function") {
+    return Math.max(120, label.length * 28);
+  }
+
+  return 54;
+};
+
+const NODE_GAP_X = 80;
+const ROOT_GAP_X = 140;
+const LAYER_GAP_Y = 90;
+const COLUMN_GAP_X = 150;
+const VERTICAL_CHILD_GAP_Y = 36;
+const CANVAS_PADDING_X = 40;
+const CANVAS_PADDING_Y = 40;
+
+const getNodeWidth = (node: Node<NodeData>): number => Number(node.style?.width ?? 140);
+
+const getNodeHeight = (node: Node<NodeData>): number => Number(node.style?.height ?? 54);
+
+const beautifyLayout = (
+  currentNodes: Node<NodeData>[],
+  currentEdges: Edge[]
+): Node<NodeData>[] => {
+  const nodeById = new Map(currentNodes.map((node) => [node.id, node]));
+  const childrenById = new Map<string, string[]>();
+  const inDegreeById = new Map<string, number>();
+  const levelHeights = new Map<number, number>();
+
+  for (const node of currentNodes) {
+    childrenById.set(node.id, []);
+    inDegreeById.set(node.id, 0);
+  }
+
+  for (const edge of currentEdges) {
+    const children = childrenById.get(edge.source);
+    if (!children) {
+      continue;
+    }
+
+    children.push(edge.target);
+    inDegreeById.set(edge.target, (inDegreeById.get(edge.target) ?? 0) + 1);
+  }
+
+  for (const [parentId, children] of childrenById) {
+    children.sort((a, b) => {
+      const nodeA = nodeById.get(a);
+      const nodeB = nodeById.get(b);
+      const ax = nodeA?.position.x ?? 0;
+      const bx = nodeB?.position.x ?? 0;
+
+      if (ax !== bx) {
+        return ax - bx;
+      }
+
+      return a.localeCompare(b);
+    });
+
+    childrenById.set(parentId, children);
+  }
+
+  const rootIds = currentNodes
+    .filter((node) => (inDegreeById.get(node.id) ?? 0) === 0)
+    .sort((a, b) => a.position.x - b.position.x)
+    .map((node) => node.id);
+
+  if (!rootIds.length) {
+    return currentNodes;
+  }
+
+  const visited = new Set<string>();
+
+  const buildTree = (nodeId: string, level: number): TreeLayoutNode => {
+    const current = nodeById.get(nodeId);
+    if (!current) {
+      return {
+        id: nodeId,
+        width: 140,
+        height: 54,
+        level,
+        subtreeWidth: 140,
+        children: []
+      };
+    }
+
+    visited.add(nodeId);
+    const childIds = (childrenById.get(nodeId) ?? []).filter((childId) => !visited.has(childId));
+    const children = childIds.map((childId) => buildTree(childId, level + 1));
+    const width = getNodeWidth(current);
+    const height = getNodeHeight(current);
+
+    const childrenWidth =
+      children.reduce((sum, child) => sum + child.subtreeWidth, 0) +
+      Math.max(0, children.length - 1) * NODE_GAP_X;
+    const subtreeWidth = Math.max(width, childrenWidth);
+
+    levelHeights.set(level, Math.max(levelHeights.get(level) ?? 0, height));
+
+    return {
+      id: nodeId,
+      width,
+      height,
+      level,
+      subtreeWidth,
+      children
+    };
+  };
+
+  const rootTrees = rootIds.map((rootId) => buildTree(rootId, 0));
+  const yByLevel = new Map<number, number>();
+  let currentY = CANVAS_PADDING_Y;
+  const maxLevel = Math.max(...Array.from(levelHeights.keys()));
+
+  for (let level = 0; level <= maxLevel; level += 1) {
+    yByLevel.set(level, currentY);
+    currentY += (levelHeights.get(level) ?? 54) + LAYER_GAP_Y;
+  }
+
+  const positionById = new Map<string, { x: number; y: number }>();
+
+  const placeTree = (tree: TreeLayoutNode, leftX: number) => {
+    const nodeX = leftX + (tree.subtreeWidth - tree.width) / 2;
+    const nodeY = yByLevel.get(tree.level) ?? CANVAS_PADDING_Y;
+    positionById.set(tree.id, { x: nodeX, y: nodeY });
+
+    const currentNode = nodeById.get(tree.id);
+    const parentKind = currentNode?.data.kind ?? "module";
+
+    if (parentKind === "function") {
+      const centerX = nodeX + tree.width / 2;
+      let cursorY = nodeY + tree.height + VERTICAL_CHILD_GAP_Y;
+
+      for (const child of tree.children) {
+        const childNodeX = centerX - child.width / 2;
+        positionById.set(child.id, { x: childNodeX, y: cursorY });
+
+        if (child.children.length > 0) {
+          const branchLeftX = centerX - child.subtreeWidth / 2;
+          placeTree(child, branchLeftX);
+        }
+
+        const childHeight = levelHeights.get(child.level) ?? child.height;
+        cursorY += childHeight + VERTICAL_CHILD_GAP_Y;
+      }
+
+      return;
+    }
+
+    const childrenWidth =
+      tree.children.reduce((sum, child) => sum + child.subtreeWidth, 0) +
+      Math.max(0, tree.children.length - 1) * NODE_GAP_X;
+    let childX = leftX + (tree.subtreeWidth - childrenWidth) / 2;
+
+    for (const child of tree.children) {
+      placeTree(child, childX);
+      childX += child.subtreeWidth + NODE_GAP_X;
+    }
+  };
+
+  let rootX = CANVAS_PADDING_X;
+  for (const root of rootTrees) {
+    placeTree(root, rootX);
+    rootX += root.subtreeWidth + ROOT_GAP_X + COLUMN_GAP_X;
+  }
+
+  return currentNodes.map((node) => {
+    const target = positionById.get(node.id);
+
+    if (!target) {
+      return node;
+    }
+
+    return {
+      ...node,
+      position: {
+        x: target.x,
+        y: target.y
+      }
+    };
+  });
+};
+
+export const App = () => {
+  const [jsonText, setJsonText] = useState(defaultJson);
+  const [nodes, setNodes] = useState<Node<NodeData>[]>([]);
+  const [edges, setEdges] = useState<Edge[]>([]);
+  const [errorMessage, setErrorMessage] = useState("");
+  const [generating, setGenerating] = useState(false);
+  const [showGrid, setShowGrid] = useState(false);
+  const [nodeStyle, setNodeStyle] = useState<NodeStyleConfig>(defaultNodeStyle);
+  const [activeTab, setActiveTab] = useState<GeneratorTab>("module");
+
+  const generate = useCallback(async (input: string, style: NodeStyleConfig) => {
+    setGenerating(true);
+
+    try {
+      const tree = parseModuleTree(input);
+      const graph = treeToGraph(tree, style);
+      const layouted = await buildLayout(graph.nodes, graph.edges, style);
+      setNodes(layouted.nodes);
+      setEdges(layouted.edges);
+      setErrorMessage("");
+    } catch (error) {
+      setNodes([]);
+      setEdges([]);
+      setErrorMessage(error instanceof Error ? error.message : "生成失败");
+    } finally {
+      setGenerating(false);
+    }
+  }, []);
+
+  const handleBeautify = useCallback(() => {
+    if (!nodes.length) {
+      return;
+    }
+
+    const nextNodes = beautifyLayout(nodes, edges);
+    setNodes(nextNodes);
+  }, [edges, nodes]);
+
+  const handleGenerate = useCallback(() => {
+    void generate(jsonText, nodeStyle);
+  }, [generate, nodeStyle, jsonText]);
+
+  const handleReset = useCallback(() => {
+    setJsonText(defaultJson);
+    setNodeStyle(defaultNodeStyle);
+    void generate(defaultJson, defaultNodeStyle);
+  }, [generate]);
+
+  const handleNodeStyleChange = useCallback(
+    (nextStyle: NodeStyleConfig) => {
+      setNodeStyle(nextStyle);
+
+      if (!nodes.length) {
+        return;
+      }
+
+      void generate(jsonText, nextStyle);
+    },
+    [generate, nodes.length, jsonText]
+  );
+
+  const handleNodesChange = useCallback<OnNodesChange>((changes: NodeChange[]) => {
+    setNodes((prevNodes) => applyNodeChanges(changes, prevNodes));
+  }, []);
+
+  const handleNodeLabelEdit = useCallback((nodeId: string, label: string) => {
+    const normalized = label.trim();
+    if (!normalized) {
+      return;
+    }
+
+    setNodes((prevNodes) =>
+      prevNodes.map((node) => {
+        if (node.id !== nodeId) {
+          return node;
+        }
+
+        const kind = node.data.kind;
+        const width = kind === "function" ? 64 : calcNodeWidth(normalized);
+        const height = calcNodeHeight(normalized, kind);
+
+        return {
+          ...node,
+          data: {
+            ...node.data,
+            label: normalized
+          },
+          style: {
+            ...node.style,
+            width,
+            height
+          }
+        };
+      })
+    );
+  }, []);
+
+  const handleExportPng = useCallback(async () => {
+    const target = document.getElementById("diagram-export-target");
+    if (!target) {
+      return;
+    }
+
+    const dataUrl = await toPng(target, {
+      cacheBust: true,
+      backgroundColor: "#f3f4f6",
+      pixelRatio: 2
+    });
+
+    const link = document.createElement("a");
+    link.download = `模块图-${Date.now()}.png`;
+    link.href = dataUrl;
+    link.click();
+  }, []);
+
+  const handleExportVisio = useCallback(() => {
+    exportToVisio(nodes, edges);
+  }, [nodes, edges]);
+
+  return (
+    <main className="app-shell">
+      <nav className="top-tabs" aria-label="生成器类型切换">
+        {TAB_ITEMS.map((tab) => (
+          <button
+            key={tab.key}
+            type="button"
+            className={activeTab === tab.key ? "tab-btn tab-btn-active" : "tab-btn"}
+            onClick={() => setActiveTab(tab.key)}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </nav>
+
+      {activeTab === "module" ? (
+        <>
+          <Toolbar
+            generating={generating}
+            showGrid={showGrid}
+            onGenerate={handleGenerate}
+            onToggleGrid={() => setShowGrid((prev) => !prev)}
+            onBeautify={() => void handleBeautify()}
+            onReset={handleReset}
+            onExportPng={() => void handleExportPng()}
+            onExportVisio={handleExportVisio}
+          />
+          <section className="workspace">
+            <InputPanel
+              value={jsonText}
+              onChange={setJsonText}
+              errorMessage={errorMessage}
+              nodeStyle={nodeStyle}
+              onNodeStyleChange={handleNodeStyleChange}
+            />
+            <DiagramCanvas
+              nodes={nodes}
+              edges={edges}
+              showGrid={showGrid}
+              onNodesChange={handleNodesChange}
+              onNodeLabelEdit={handleNodeLabelEdit}
+            />
+          </section>
+        </>
+      ) : activeTab === "table" ? (
+        <SqlTableGenerator />
+      ) : activeTab === "usecase" ? (
+        <UseCaseGenerator />
+      ) : activeTab === "ea" ? (
+        <EntityAttributeGenerator />
+      ) : (
+        <ErGenerator />
+      )}
+    </main>
+  );
+};

@@ -1,0 +1,1374 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { toPng } from "html-to-image";
+import {
+  BaseEdge,
+  Controls,
+  Edge,
+  EdgeProps,
+  Handle,
+  Node,
+  NodeChange,
+  NodeProps,
+  Position,
+  ReactFlow,
+  applyNodeChanges,
+  getStraightPath
+} from "reactflow";
+import { parseMySqlDdlToErGraph } from "../core/er/ddlParser";
+import { ErGraph } from "../types/er";
+
+type EaNodeData = {
+  label: string;
+  kind: "entity" | "attribute";
+  isKey?: boolean;
+  underlinePrimaryKey?: boolean;
+  borderWidth?: number;
+  fontFamily?: string;
+  fontSize?: number;
+  paddingX?: number;
+  paddingY?: number;
+};
+
+const getTextSize = (text: string, fontSize: number): { width: number; height: number } => {
+  let width = 0;
+  for (let i = 0; i < text.length; i++) {
+    const charCode = text.charCodeAt(i);
+    if (charCode >= 0 && charCode <= 127) {
+      width += fontSize * 0.55;
+    } else {
+      width += fontSize;
+    }
+  }
+  return {
+    width: Math.ceil(width),
+    height: Math.ceil(fontSize * 1.2)
+  };
+};
+
+const normalizeEntityLabel = (rawLabel: string): string => {
+  const trimmed = rawLabel.trim();
+  const normalized = trimmed.replace(/表$/u, "").trim();
+  return normalized || trimmed;
+};
+
+const snap = (value: number): number => Math.round(value);
+
+type Rect = {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+};
+
+type LocalAttributeLayout = {
+  fieldName: string;
+  label: string;
+  width: number;
+  height: number;
+  rect: Rect;
+  direction: Direction;
+  slotIndex: number;
+  sideCount: number;
+  isKey: boolean;
+};
+
+type EntityClusterLayout = {
+  entity: Node<EaNodeData>;
+  attributes: LocalAttributeLayout[];
+  width: number;
+  height: number;
+};
+
+type EntityLayoutOverride = {
+  edgeLength?: number;
+  directionsCount?: number;
+};
+
+type EaGenerateOptions = {
+  beautifyLargeAttributeEntities: boolean;
+  entityBorderWidth?: number;
+  attributeBorderWidth?: number;
+  entityFontFamily?: string;
+  attributeFontFamily?: string;
+  entityFontSize?: number;
+  attributeFontSize?: number;
+  entityPaddingX?: number;
+  entityPaddingY?: number;
+  attributePaddingX?: number;
+  attributePaddingY?: number;
+  edgeWidth?: number;
+  underlinePrimaryKey?: boolean;
+  layoutOverrides?: Record<string, EntityLayoutOverride>;
+};
+
+const ATTRIBUTE_HORIZONTAL_GAP = 28;
+const ATTRIBUTE_VERTICAL_GAP = 18;
+const CLUSTER_PADDING = 40;
+const SIDE_HANDLE_COUNT = 24;
+const LARGE_ATTR_TRACK_GAP_X = 72;
+const LARGE_ATTR_TRACK_GAP_Y = 58;
+const LARGE_ATTRS_PER_TRACK = 10;
+
+const DEFAULT_GENERATE_OPTIONS: EaGenerateOptions = {
+  beautifyLargeAttributeEntities: false
+};
+
+type Direction = "top" | "right" | "bottom" | "left";
+
+const defaultSql = `CREATE TABLE \`department\` (
+  \`id\` bigint NOT NULL AUTO_INCREMENT COMMENT '部门ID',
+  \`name\` varchar(64) NOT NULL COMMENT '部门名称',
+  PRIMARY KEY (\`id\`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='部门表';
+
+CREATE TABLE \`user_account\` (
+  \`id\` bigint NOT NULL AUTO_INCREMENT COMMENT '用户ID',
+  \`dept_id\` bigint DEFAULT NULL COMMENT '部门ID',
+  \`username\` varchar(64) NOT NULL COMMENT '用户名',
+  PRIMARY KEY (\`id\`),
+  CONSTRAINT \`fk_user_dept\` FOREIGN KEY (\`dept_id\`) REFERENCES \`department\` (\`id\`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户表';`;
+
+const EntityNode = ({ data }: NodeProps<EaNodeData>) => {
+  const sideSlots = Array.from({ length: SIDE_HANDLE_COUNT }, (_, index) => index);
+  const padX = data.paddingX !== undefined ? data.paddingX : 10;
+  const padY = data.paddingY !== undefined ? data.paddingY : 3;
+
+  return (
+    <div
+      className="ea-entity-node"
+      style={{
+        borderWidth: data.borderWidth !== undefined ? `${data.borderWidth}px` : undefined,
+        fontFamily: data.fontFamily,
+        fontSize: data.fontSize !== undefined ? `${data.fontSize}px` : undefined,
+        padding: `${padY}px ${padX}px`,
+        boxSizing: "border-box"
+      }}
+    >
+      {sideSlots.map((slot) => (
+        <Handle
+          key={`left-${slot}`}
+          id={`left-${slot}`}
+          type="source"
+          position={Position.Left}
+          style={{ top: `${((slot + 1) * 100) / (SIDE_HANDLE_COUNT + 1)}%` }}
+        />
+      ))}
+      {sideSlots.map((slot) => (
+        <Handle
+          key={`right-${slot}`}
+          id={`right-${slot}`}
+          type="source"
+          position={Position.Right}
+          style={{ top: `${((slot + 1) * 100) / (SIDE_HANDLE_COUNT + 1)}%` }}
+        />
+      ))}
+      {sideSlots.map((slot) => (
+        <Handle
+          key={`top-${slot}`}
+          id={`top-${slot}`}
+          type="source"
+          position={Position.Top}
+          style={{ left: `${((slot + 1) * 100) / (SIDE_HANDLE_COUNT + 1)}%` }}
+        />
+      ))}
+      {sideSlots.map((slot) => (
+        <Handle
+          key={`bottom-${slot}`}
+          id={`bottom-${slot}`}
+          type="source"
+          position={Position.Bottom}
+          style={{ left: `${((slot + 1) * 100) / (SIDE_HANDLE_COUNT + 1)}%` }}
+        />
+      ))}
+      <span>{data.label}</span>
+    </div>
+  );
+};
+
+const NoGapStraightEdge = ({ id, sourceX, sourceY, targetX, targetY, style }: EdgeProps) => {
+  const dx = targetX - sourceX;
+  const dy = targetY - sourceY;
+  const length = Math.hypot(dx, dy) || 1;
+  const ux = dx / length;
+  const uy = dy / length;
+  const extend = 3;
+
+  const [path] = getStraightPath({
+    sourceX: sourceX - ux * extend,
+    sourceY: sourceY - uy * extend,
+    targetX: targetX + ux * extend,
+    targetY: targetY + uy * extend
+  });
+
+  return <BaseEdge id={id} path={path} style={style} />;
+};
+
+const AttributeNode = ({ data }: NodeProps<EaNodeData>) => {
+  const padX = data.paddingX !== undefined ? data.paddingX : 10;
+  const padY = data.paddingY !== undefined ? data.paddingY : 3;
+
+  return (
+    <div
+      className="ea-attribute-node"
+      style={{
+        borderWidth: data.borderWidth !== undefined ? `${data.borderWidth}px` : undefined,
+        fontFamily: data.fontFamily,
+        fontSize: data.fontSize !== undefined ? `${data.fontSize}px` : undefined,
+        padding: `${padY}px ${padX}px`,
+        boxSizing: "border-box"
+      }}
+    >
+      <Handle id="left" type="target" position={Position.Left} />
+      <Handle id="right" type="target" position={Position.Right} />
+      <Handle id="top" type="target" position={Position.Top} />
+      <Handle id="bottom" type="target" position={Position.Bottom} />
+      <span className={(data.isKey && data.underlinePrimaryKey) ? "ea-attribute-key" : undefined}>{data.label}</span>
+    </div>
+  );
+};
+
+
+const getHandleSlotIndex = (index: number, count: number): number => {
+  if (count <= 1) {
+    return Math.floor(SIDE_HANDLE_COUNT / 2);
+  }
+
+  const raw = Math.round((((index + 1) * (SIDE_HANDLE_COUNT + 1)) / (count + 1)) - 1);
+  return Math.max(0, Math.min(SIDE_HANDLE_COUNT - 1, raw));
+};
+
+const hasLargeAttributeEntity = (graph: ErGraph): boolean => graph.entities.some((entity) => entity.fields.length > 12);
+
+const resolveDirectionByAngle = (angle: number): Direction => {
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  if (Math.abs(cos) >= Math.abs(sin)) {
+    return cos >= 0 ? "right" : "left";
+  }
+
+  return sin >= 0 ? "bottom" : "top";
+};
+
+const sortAndFillSideSlots = (attributes: LocalAttributeLayout[]): LocalAttributeLayout[] => {
+  const grouped: Record<Direction, LocalAttributeLayout[]> = {
+    top: [],
+    right: [],
+    bottom: [],
+    left: []
+  };
+
+  attributes.forEach((attribute) => {
+    grouped[attribute.direction].push(attribute);
+  });
+
+  grouped.top.sort((a, b) => a.rect.x - b.rect.x);
+  grouped.bottom.sort((a, b) => a.rect.x - b.rect.x);
+  grouped.left.sort((a, b) => a.rect.y - b.rect.y);
+  grouped.right.sort((a, b) => a.rect.y - b.rect.y);
+
+  (Object.keys(grouped) as Direction[]).forEach((direction) => {
+    const side = grouped[direction];
+    side.forEach((attribute, index) => {
+      attribute.slotIndex = index;
+      attribute.sideCount = side.length;
+    });
+  });
+
+  return attributes;
+};
+
+const layoutLargeAttributeEntity = (
+  entityWidth: number,
+  entityHeight: number,
+  fields: Array<{ fieldName: string; label: string; width: number; height: number; isKey: boolean }>,
+  edgeLength: number = 54
+): LocalAttributeLayout[] => {
+  const widestAttribute = fields.reduce((max, field) => Math.max(max, field.width), 142);
+  const totalTangentialNeed = fields.reduce((sum, field) => sum + field.width + ATTRIBUTE_HORIZONTAL_GAP, 0);
+  const trackCount = Math.max(2, Math.ceil(fields.length / LARGE_ATTRS_PER_TRACK));
+  const angleStep = (Math.PI * 2) / fields.length;
+  const baseRadiusX = Math.max(entityWidth / 2 + widestAttribute + edgeLength - 10, totalTangentialNeed / (2 * Math.PI) + widestAttribute * 0.22);
+  const maxAttrHeight = fields.reduce((max, field) => Math.max(max, field.height), 17);
+  const baseRadiusY = Math.max(entityHeight / 2 + maxAttrHeight + edgeLength - 8, baseRadiusX * 0.68);
+
+  const attributes = fields.map((field, index) => {
+    const trackIndex = index % trackCount;
+    const phaseOffset = (trackIndex - (trackCount - 1) / 2) * (angleStep / (trackCount + 1));
+    const angle = -Math.PI / 2 + index * angleStep + phaseOffset;
+    const radiusX = baseRadiusX + trackIndex * LARGE_ATTR_TRACK_GAP_X;
+    const radiusY = baseRadiusY + trackIndex * LARGE_ATTR_TRACK_GAP_Y;
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    const centerX = Math.sign(cos || 1) * radiusX * Math.sqrt(Math.abs(cos));
+    const centerY = Math.sign(sin || 1) * radiusY * Math.sqrt(Math.abs(sin));
+
+    return {
+      fieldName: field.fieldName,
+      label: field.label,
+      width: field.width,
+      height: field.height,
+      rect: {
+        x: centerX - field.width / 2,
+        y: centerY - field.height / 2,
+        width: field.width,
+        height: field.height
+      },
+      direction: resolveDirectionByAngle(angle),
+      slotIndex: 0,
+      sideCount: 0,
+      isKey: field.isKey
+    };
+  });
+
+  return sortAndFillSideSlots(attributes);
+};
+
+const sumWithGap = (values: number[], gap: number): number => {
+  if (!values.length) {
+    return 0;
+  }
+
+  return values.reduce((sum, value) => sum + value, 0) + gap * (values.length - 1);
+};
+
+const layoutEntityCluster = (
+  entity: ErGraph["entities"][number],
+  options: EaGenerateOptions = DEFAULT_GENERATE_OPTIONS
+): EntityClusterLayout => {
+  const entityLabel = normalizeEntityLabel(entity.tableComment?.trim() || entity.tableName);
+  const entityFontSize = options.entityFontSize ?? 15;
+  const entityTextSize = getTextSize(entityLabel, entityFontSize);
+  const entPaddingXVal = options.entityPaddingX ?? 10;
+  const entPaddingYVal = options.entityPaddingY ?? 3;
+  const attrPaddingXVal = options.attributePaddingX ?? 10;
+  const attrPaddingYVal = options.attributePaddingY ?? 3;
+  const entityWidth = entityTextSize.width + entPaddingXVal * 2;
+  const entityHeight = entityTextSize.height + entPaddingYVal * 2;
+
+  const entityRect: Rect = {
+    x: -entityWidth / 2,
+    y: -entityHeight / 2,
+    width: entityWidth,
+    height: entityHeight
+  };
+
+  const overrides = options.layoutOverrides?.[entity.tableName];
+  const attributeCount = entity.fields.length;
+  const directionsCount = overrides?.directionsCount ?? (attributeCount <= 2 ? 2 : attributeCount <= 5 ? 3 : 4);
+  
+  const maxAttrsPerSide = Math.ceil(attributeCount / directionsCount);
+  const recommendedEdgeLength = attributeCount <= 8 ? 20 : Math.max(60, 40 + (maxAttrsPerSide - 1) * 20);
+  const edgeLength = overrides?.edgeLength ?? recommendedEdgeLength;
+
+  let cycle: Direction[];
+  if (directionsCount === 1) {
+    cycle = ["right"];
+  } else if (directionsCount === 2) {
+    cycle = ["left", "right"];
+  } else if (directionsCount === 3) {
+    cycle = ["left", "top", "right"];
+  } else {
+    cycle = ["top", "right", "bottom", "left"];
+  }
+
+  const fieldsByDirection: Record<Direction, Array<{ fieldName: string; label: string; width: number; height: number; isKey: boolean }>> = {
+    top: [],
+    right: [],
+    bottom: [],
+    left: []
+  };
+
+  const orderedFields = [
+    ...entity.fields.filter((field) => field.isPrimaryKey),
+    ...entity.fields.filter((field) => !field.isPrimaryKey)
+  ];
+
+  const attributeFontSize = options.attributeFontSize ?? 13;
+
+  orderedFields.forEach((field, index) => {
+    const direction = cycle[index % cycle.length];
+    const label = field.comment?.trim() || field.name;
+    const attrTextSize = getTextSize(label, attributeFontSize);
+    fieldsByDirection[direction].push({
+      fieldName: field.name,
+      label: label,
+      width: attrTextSize.width + attrPaddingXVal * 2,
+      height: attrTextSize.height + attrPaddingYVal * 2,
+      isKey: field.isPrimaryKey
+    });
+  });
+
+  const attributes: LocalAttributeLayout[] =
+    options.beautifyLargeAttributeEntities && orderedFields.length > 12
+      ? layoutLargeAttributeEntity(
+          entityWidth,
+          entityHeight,
+          orderedFields.map((field) => {
+            const label = field.comment?.trim() || field.name;
+            const attrTextSize = getTextSize(label, attributeFontSize);
+            return {
+              fieldName: field.name,
+              label: label,
+              width: attrTextSize.width + attrPaddingXVal * 2,
+              height: attrTextSize.height + attrPaddingYVal * 2,
+              isKey: field.isPrimaryKey
+            };
+          }),
+          edgeLength
+        )
+      : (() => {
+          const result: LocalAttributeLayout[] = [];
+
+          const topWidths = fieldsByDirection.top.map((item) => item.width);
+          const topTotalWidth = sumWithGap(topWidths, ATTRIBUTE_HORIZONTAL_GAP);
+          let topCursorX = -topTotalWidth / 2;
+          fieldsByDirection.top.forEach((item, index) => {
+            result.push({
+              fieldName: item.fieldName,
+              label: item.label,
+              width: item.width,
+              height: item.height,
+              rect: {
+                x: topCursorX,
+                y: -entityHeight / 2 - edgeLength - item.height,
+                width: item.width,
+                height: item.height
+              },
+              direction: "top",
+              slotIndex: index,
+              sideCount: fieldsByDirection.top.length,
+              isKey: item.isKey
+            });
+            topCursorX += item.width + ATTRIBUTE_HORIZONTAL_GAP;
+          });
+
+          const bottomWidths = fieldsByDirection.bottom.map((item) => item.width);
+          const bottomTotalWidth = sumWithGap(bottomWidths, ATTRIBUTE_HORIZONTAL_GAP);
+          let bottomCursorX = -bottomTotalWidth / 2;
+          fieldsByDirection.bottom.forEach((item, index) => {
+            result.push({
+              fieldName: item.fieldName,
+              label: item.label,
+              width: item.width,
+              height: item.height,
+              rect: {
+                x: bottomCursorX,
+                y: entityHeight / 2 + edgeLength,
+                width: item.width,
+                height: item.height
+              },
+              direction: "bottom",
+              slotIndex: index,
+              sideCount: fieldsByDirection.bottom.length,
+              isKey: item.isKey
+            });
+            bottomCursorX += item.width + ATTRIBUTE_HORIZONTAL_GAP;
+          });
+
+          const leftHeights = fieldsByDirection.left.map((item) => item.height);
+          const leftTotalHeight = sumWithGap(leftHeights, ATTRIBUTE_VERTICAL_GAP);
+          let leftCursorY = -leftTotalHeight / 2;
+          fieldsByDirection.left.forEach((item, index) => {
+            result.push({
+              fieldName: item.fieldName,
+              label: item.label,
+              width: item.width,
+              height: item.height,
+              rect: {
+                x: -entityWidth / 2 - edgeLength - item.width,
+                y: leftCursorY,
+                width: item.width,
+                height: item.height
+              },
+              direction: "left",
+              slotIndex: index,
+              sideCount: fieldsByDirection.left.length,
+              isKey: item.isKey
+            });
+            leftCursorY += item.height + ATTRIBUTE_VERTICAL_GAP;
+          });
+
+          const rightHeights = fieldsByDirection.right.map((item) => item.height);
+          const rightTotalHeight = sumWithGap(rightHeights, ATTRIBUTE_VERTICAL_GAP);
+          let rightCursorY = -rightTotalHeight / 2;
+          fieldsByDirection.right.forEach((item, index) => {
+            result.push({
+              fieldName: item.fieldName,
+              label: item.label,
+              width: item.width,
+              height: item.height,
+              rect: {
+                x: entityWidth / 2 + edgeLength,
+                y: rightCursorY,
+                width: item.width,
+                height: item.height
+              },
+              direction: "right",
+              slotIndex: index,
+              sideCount: fieldsByDirection.right.length,
+              isKey: item.isKey
+            });
+            rightCursorY += item.height + ATTRIBUTE_VERTICAL_GAP;
+          });
+
+          return result;
+        })();
+
+  const bounds = [entityRect, ...attributes.map((item) => item.rect)].reduce(
+    (acc, rect) => ({
+      minX: Math.min(acc.minX, rect.x),
+      minY: Math.min(acc.minY, rect.y),
+      maxX: Math.max(acc.maxX, rect.x + rect.width),
+      maxY: Math.max(acc.maxY, rect.y + rect.height)
+    }),
+    {
+      minX: Number.POSITIVE_INFINITY,
+      minY: Number.POSITIVE_INFINITY,
+      maxX: Number.NEGATIVE_INFINITY,
+      maxY: Number.NEGATIVE_INFINITY
+    }
+  );
+
+  const shiftX = CLUSTER_PADDING - bounds.minX;
+  const shiftY = CLUSTER_PADDING - bounds.minY;
+
+  return {
+    entity: {
+      id: entity.id,
+      type: "eaEntity",
+      position: {
+        x: snap(entityRect.x + shiftX),
+        y: snap(entityRect.y + shiftY)
+      },
+      sourcePosition: Position.Right,
+      targetPosition: Position.Left,
+      data: {
+        label: entityLabel,
+        kind: "entity"
+      },
+      style: {
+        width: entityWidth,
+        height: entityHeight
+      }
+    },
+    attributes: attributes.map((item) => ({
+      ...item,
+      rect: {
+        ...item.rect,
+        x: snap(item.rect.x + shiftX),
+        y: snap(item.rect.y + shiftY)
+      }
+    })),
+    width: snap(bounds.maxX - bounds.minX + CLUSTER_PADDING * 2),
+    height: snap(bounds.maxY - bounds.minY + CLUSTER_PADDING * 2)
+  };
+};
+
+const graphToEntityAttributeFlow = (
+  graph: ErGraph,
+  options: EaGenerateOptions = DEFAULT_GENERATE_OPTIONS
+): { nodes: Node<EaNodeData>[]; edges: Edge[] } => {
+  const nodes: Node<EaNodeData>[] = [];
+  const edges: Edge[] = [];
+  const clusters = graph.entities.map((entity) => layoutEntityCluster(entity, options));
+  const entityCount = clusters.length;
+  const cols = Math.max(1, Math.ceil(Math.sqrt(entityCount || 1)));
+  const rows = Math.max(1, Math.ceil(entityCount / cols));
+  const gapX = 120;
+  const gapY = 100;
+  const startX = 80;
+  const startY = 80;
+  const columnWidths = Array.from({ length: cols }, () => 0);
+  const rowHeights = Array.from({ length: rows }, () => 0);
+
+  clusters.forEach((cluster, index) => {
+    const row = Math.floor(index / cols);
+    const col = index % cols;
+    columnWidths[col] = Math.max(columnWidths[col], cluster.width);
+    rowHeights[row] = Math.max(rowHeights[row], cluster.height);
+  });
+
+  const columnOffsets = columnWidths.map((_, col) => {
+    const previousWidth = columnWidths.slice(0, col).reduce((sum, width) => sum + width, 0);
+    return startX + previousWidth + gapX * col;
+  });
+  const rowOffsets = rowHeights.map((_, row) => {
+    const previousHeight = rowHeights.slice(0, row).reduce((sum, height) => sum + height, 0);
+    return startY + previousHeight + gapY * row;
+  });
+
+  clusters.forEach((cluster, index) => {
+    const row = Math.floor(index / cols);
+    const col = index % cols;
+    const offsetX = columnOffsets[col];
+    const offsetY = rowOffsets[row];
+
+      nodes.push({
+        ...cluster.entity,
+        position: {
+          x: cluster.entity.position.x + offsetX,
+          y: cluster.entity.position.y + offsetY
+        },
+        data: {
+          ...cluster.entity.data,
+          borderWidth: options.entityBorderWidth,
+          fontFamily: options.entityFontFamily,
+          fontSize: options.entityFontSize,
+          paddingX: options.entityPaddingX,
+          paddingY: options.entityPaddingY
+        },
+        style: {
+          ...cluster.entity.style
+        }
+      });
+
+    cluster.attributes.forEach((attribute) => {
+      const attrId = `${cluster.entity.id}-attr-${attribute.fieldName}`;
+      const targetHandle =
+        attribute.direction === "top"
+          ? "bottom"
+          : attribute.direction === "right"
+            ? "left"
+            : attribute.direction === "bottom"
+              ? "top"
+              : "right";
+      const sourcePosition =
+        attribute.direction === "top"
+          ? Position.Top
+          : attribute.direction === "right"
+            ? Position.Right
+            : attribute.direction === "bottom"
+              ? Position.Bottom
+              : Position.Left;
+
+      nodes.push({
+        id: attrId,
+        type: "eaAttribute",
+        position: {
+          x: attribute.rect.x + offsetX,
+          y: attribute.rect.y + offsetY
+        },
+        sourcePosition: targetHandle === "top" ? Position.Top : targetHandle === "right" ? Position.Right : targetHandle === "bottom" ? Position.Bottom : Position.Left,
+        targetPosition: targetHandle === "top" ? Position.Top : targetHandle === "right" ? Position.Right : targetHandle === "bottom" ? Position.Bottom : Position.Left,
+        data: {
+          label: attribute.label,
+          kind: "attribute",
+          isKey: attribute.isKey,
+          underlinePrimaryKey: options.underlinePrimaryKey,
+          borderWidth: options.attributeBorderWidth,
+          fontFamily: options.attributeFontFamily,
+          fontSize: options.attributeFontSize,
+          paddingX: options.attributePaddingX,
+          paddingY: options.attributePaddingY
+        },
+        style: {
+          width: attribute.width,
+          height: attribute.rect.height
+        }
+      });
+
+      edges.push({
+        id: `${cluster.entity.id}-${attrId}`,
+        source: cluster.entity.id,
+        target: attrId,
+        type: "noGap",
+        sourceHandle: `${sourcePosition.toLowerCase()}-${getHandleSlotIndex(attribute.slotIndex, attribute.sideCount)}`,
+        targetHandle,
+        style: {
+          stroke: "#111827",
+          strokeWidth: options.edgeWidth ?? 1,
+          strokeLinecap: "square"
+        }
+      });
+    });
+  });
+
+  return { nodes, edges };
+};
+
+export const EntityAttributeGenerator = () => {
+  const [sqlText, setSqlText] = useState(defaultSql);
+  const [nodes, setNodes] = useState<Node<EaNodeData>[]>([]);
+  const [edges, setEdges] = useState<Edge[]>([]);
+  const [errorMessage, setErrorMessage] = useState("");
+
+  const [entityBorderWidth, setEntityBorderWidth] = useState(1);
+  const [attributeBorderWidth, setAttributeBorderWidth] = useState(1);
+  const [entityFontFamily, setEntityFontFamily] = useState("SimSun");
+  const [attributeFontFamily, setAttributeFontFamily] = useState("SimSun");
+  const [entityFontSize, setEntityFontSize] = useState(12);
+  const [attributeFontSize, setAttributeFontSize] = useState(12);
+  const [entityPaddingX, setEntityPaddingX] = useState(10);
+  const [entityPaddingY, setEntityPaddingY] = useState(3);
+  const [attributePaddingX, setAttributePaddingX] = useState(10);
+  const [attributePaddingY, setAttributePaddingY] = useState(3);
+  const [edgeWidth, setEdgeWidth] = useState(1);
+  const [underlinePrimaryKey, setUnderlinePrimaryKey] = useState(false);
+  const [layoutOverrides, setLayoutOverrides] = useState<Record<string, EntityLayoutOverride>>({});
+  
+  type ContextMenuState = {
+    visible: boolean;
+    x: number;
+    y: number;
+    entityId: string;
+    tableName: string;
+    attributeCount: number;
+  };
+  const [contextMenu, setContextMenu] = useState<ContextMenuState>({
+    visible: false,
+    x: 0,
+    y: 0,
+    entityId: "",
+    tableName: "",
+    attributeCount: 0
+  });
+
+  useEffect(() => {
+    setNodes((prevNodes) =>
+      prevNodes.map((node) => {
+        if (node.type === "eaEntity") {
+          const fontSizeVal = entityFontSize;
+          const text = node.data.label;
+          const textSize = getTextSize(text, fontSizeVal);
+          const nextWidth = textSize.width + entityPaddingX * 2;
+          const nextHeight = textSize.height + entityPaddingY * 2;
+          return {
+            ...node,
+            data: {
+              ...node.data,
+              borderWidth: entityBorderWidth,
+              fontFamily: entityFontFamily,
+              fontSize: entityFontSize,
+              paddingX: entityPaddingX,
+              paddingY: entityPaddingY
+            },
+            style: {
+              ...node.style,
+              width: nextWidth,
+              height: nextHeight
+            }
+          };
+        } else if (node.type === "eaAttribute") {
+          const fontSizeVal = attributeFontSize;
+          const text = node.data.label;
+          const textSize = getTextSize(text, fontSizeVal);
+          const nextWidth = textSize.width + attributePaddingX * 2;
+          const nextHeight = textSize.height + attributePaddingY * 2;
+          return {
+            ...node,
+            data: {
+              ...node.data,
+              borderWidth: attributeBorderWidth,
+              fontFamily: attributeFontFamily,
+              fontSize: attributeFontSize,
+              paddingX: attributePaddingX,
+              paddingY: attributePaddingY,
+              underlinePrimaryKey: underlinePrimaryKey
+            },
+            style: {
+              ...node.style,
+              width: nextWidth,
+              height: nextHeight
+            }
+          };
+        }
+        return node;
+      })
+    );
+  }, [
+    entityBorderWidth,
+    attributeBorderWidth,
+    entityFontFamily,
+    attributeFontFamily,
+    entityFontSize,
+    attributeFontSize,
+    entityPaddingX,
+    entityPaddingY,
+    attributePaddingX,
+    attributePaddingY,
+    underlinePrimaryKey
+  ]);
+
+  useEffect(() => {
+    setEdges((prevEdges) =>
+      prevEdges.map((edge) => ({
+        ...edge,
+        style: {
+          ...edge.style,
+          strokeWidth: edgeWidth
+        }
+      }))
+    );
+  }, [edgeWidth]);
+
+  const hasResult = nodes.length > 0;
+  const nodeTypes = useMemo(
+    () => ({
+      eaEntity: EntityNode,
+      eaAttribute: AttributeNode
+    }),
+    []
+  );
+  const edgeTypes = useMemo(
+    () => ({
+      noGap: NoGapStraightEdge
+    }),
+    []
+  );
+
+  const generateFlow = useCallback(
+    (inputSql: string, options: Partial<EaGenerateOptions> = {}) => {
+      const graph = parseMySqlDdlToErGraph(inputSql);
+      const mergedOptions: EaGenerateOptions = {
+        beautifyLargeAttributeEntities: false,
+        entityBorderWidth,
+        attributeBorderWidth,
+        entityFontFamily,
+        attributeFontFamily,
+        entityFontSize,
+        attributeFontSize,
+        entityPaddingX,
+        entityPaddingY,
+        attributePaddingX,
+        attributePaddingY,
+        edgeWidth,
+        underlinePrimaryKey,
+        layoutOverrides,
+        ...options
+      };
+      return graphToEntityAttributeFlow(graph, mergedOptions);
+    },
+    [
+      entityBorderWidth,
+      attributeBorderWidth,
+      entityFontFamily,
+      attributeFontFamily,
+      entityFontSize,
+      attributeFontSize,
+      entityPaddingX,
+      entityPaddingY,
+      attributePaddingX,
+      attributePaddingY,
+      edgeWidth,
+      underlinePrimaryKey,
+      layoutOverrides
+    ]
+  );
+
+  useEffect(() => {
+    if (nodes.length > 0) {
+      try {
+        const flow = generateFlow(sqlText);
+        setNodes(flow.nodes);
+        setEdges(flow.edges);
+      } catch (e) {
+        // ignore
+      }
+    }
+  }, [layoutOverrides]);
+
+  const handleNodeContextMenu = useCallback(
+    (event: React.MouseEvent, node: Node) => {
+      if (node.type === "eaEntity") {
+        event.preventDefault();
+        const attrCount = nodes.filter((n) => n.id.startsWith(`${node.id}-attr-`)).length;
+        setContextMenu({
+          visible: true,
+          x: event.clientX,
+          y: event.clientY,
+          entityId: node.id,
+          tableName: node.data.label || node.id,
+          attributeCount: attrCount
+        });
+      }
+    },
+    [nodes]
+  );
+
+  const handlePaneClick = useCallback(() => {
+    setContextMenu((prev) => ({ ...prev, visible: false }));
+  }, []);
+
+  const handlePaneContextMenu = useCallback((event: React.MouseEvent) => {
+    event.preventDefault();
+    setContextMenu((prev) => ({ ...prev, visible: false }));
+  }, []);
+
+  const handleGenerate = () => {
+    try {
+      const flow = generateFlow(sqlText);
+      setNodes(flow.nodes);
+      setEdges(flow.edges);
+      setErrorMessage("");
+    } catch (error) {
+      setNodes([]);
+      setEdges([]);
+      setErrorMessage(error instanceof Error ? error.message : "实体属性图生成失败");
+    }
+  };
+
+  const handleBeautify = () => {
+    if (!hasResult) {
+      return;
+    }
+
+    try {
+      const flow = generateFlow(sqlText);
+      setNodes(flow.nodes);
+      setEdges(flow.edges);
+      setErrorMessage("");
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : "实体属性图美化失败");
+    }
+  };
+
+  const handleLargeAttributeBeautify = () => {
+    try {
+      const graph = parseMySqlDdlToErGraph(sqlText);
+      if (!hasLargeAttributeEntity(graph)) {
+        setErrorMessage("当前没有属性超过12个的实体，无需使用12+属性美化。");
+        return;
+      }
+
+      const flow = graphToEntityAttributeFlow(graph, {
+        beautifyLargeAttributeEntities: true
+      });
+      setNodes(flow.nodes);
+      setEdges(flow.edges);
+      setErrorMessage("");
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : "12+属性美化失败");
+    }
+  };
+
+  const handleReset = () => {
+    setSqlText(defaultSql);
+    setNodes([]);
+    setEdges([]);
+    setErrorMessage("");
+  };
+
+  const handleExportPng = useCallback(async () => {
+    const target = document.getElementById("ea-export-target");
+    if (!target) {
+      return;
+    }
+
+    const dataUrl = await toPng(target, {
+      cacheBust: true,
+      backgroundColor: "#f3f4f6",
+      pixelRatio: 2
+    });
+
+    const link = document.createElement("a");
+    link.download = `实体属性图-${Date.now()}.png`;
+    link.href = dataUrl;
+    link.click();
+  }, []);
+
+  const handleNodesChange = useCallback((changes: NodeChange[]) => {
+    setNodes((prevNodes) => applyNodeChanges(changes, prevNodes));
+  }, []);
+
+  return (
+    <>
+      <header className="toolbar">
+        <div className="brand">实体属性图生成器</div>
+        <div className="toolbar-actions">
+          <button type="button" onClick={handleGenerate}>
+            生成属性图
+          </button>
+          <button type="button" onClick={handleReset}>
+            恢复示例
+          </button>
+          <button type="button" onClick={handleBeautify} disabled={!hasResult}>
+            一键美化
+          </button>
+          <button type="button" onClick={handleLargeAttributeBeautify}>
+            12+属性美化
+          </button>
+          <button type="button" onClick={() => void handleExportPng()} disabled={!hasResult}>
+            导出 PNG
+          </button>
+        </div>
+      </header>
+
+      <section className="workspace">
+        <section className="input-panel">
+          <h2>MySQL DDL 输入</h2>
+          <textarea
+            className="code-input sql-input"
+            value={sqlText}
+            onChange={(event) => setSqlText(event.target.value)}
+            spellCheck={false}
+          />
+          <p className="usecase-tip">当前生成实体-属性图：实体为矩形，属性为自适应椭圆。</p>
+          <p className="usecase-tip">教科书版式：3属性=左上右；4属性=上下左右；更多属性自动按上右下左四边均衡排布。</p>
+          {errorMessage ? <p className="error-text">{errorMessage}</p> : null}
+
+          <div className="style-panel" style={{ marginTop: "16px", paddingTop: "12px", borderTop: "1px solid #e5e7eb" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px" }}>
+              <h3 style={{ margin: 0, fontSize: "14px", fontWeight: 600 }}>图表样式配置</h3>
+              <button
+                type="button"
+                onClick={() => {
+                  setEntityBorderWidth(1);
+                  setAttributeBorderWidth(1);
+                  setEntityFontFamily("SimSun");
+                  setAttributeFontFamily("SimSun");
+                  setEntityFontSize(12);
+                  setAttributeFontSize(12);
+                  setEntityPaddingX(10);
+                  setEntityPaddingY(3);
+                  setAttributePaddingX(10);
+                  setAttributePaddingY(3);
+                  setEdgeWidth(1);
+                  setUnderlinePrimaryKey(false);
+                  setLayoutOverrides({});
+                }}
+                style={{
+                  border: "1px solid #d1d5db",
+                  background: "#f9fafb",
+                  padding: "2px 8px",
+                  borderRadius: "4px",
+                  fontSize: "12px",
+                  cursor: "pointer"
+                }}
+              >
+                重置样式
+              </button>
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
+              <label style={{ display: "flex", flexDirection: "column", gap: "4px", fontSize: "12px" }}>
+                <span>实体边框粗细</span>
+                <input
+                  type="number"
+                  list="ea-border-presets"
+                  min={1}
+                  max={8}
+                  value={entityBorderWidth}
+                  onChange={(e) => setEntityBorderWidth(Math.max(1, Number(e.target.value)))}
+                  style={{ padding: "4px 8px", borderRadius: "4px", border: "1px solid #d1d5db" }}
+                />
+              </label>
+              <label style={{ display: "flex", flexDirection: "column", gap: "4px", fontSize: "12px" }}>
+                <span>属性边框粗细</span>
+                <input
+                  type="number"
+                  list="ea-border-presets"
+                  min={1}
+                  max={8}
+                  value={attributeBorderWidth}
+                  onChange={(e) => setAttributeBorderWidth(Math.max(1, Number(e.target.value)))}
+                  style={{ padding: "4px 8px", borderRadius: "4px", border: "1px solid #d1d5db" }}
+                />
+              </label>
+              <label style={{ display: "flex", flexDirection: "column", gap: "4px", fontSize: "12px" }}>
+                <span>实体字体</span>
+                <select
+                  value={entityFontFamily}
+                  onChange={(e) => setEntityFontFamily(e.target.value)}
+                  style={{ padding: "4px 8px", borderRadius: "4px", border: "1px solid #d1d5db" }}
+                >
+                  <option value="SimSun">宋体 (SimSun)</option>
+                  <option value="Microsoft YaHei">微软雅黑 (YaHei)</option>
+                  <option value="KaiTi">楷体 (KaiTi)</option>
+                  <option value="SimHei">黑体 (SimHei)</option>
+                  <option value="Arial">Arial</option>
+                  <option value="Georgia">Georgia</option>
+                </select>
+              </label>
+              <label style={{ display: "flex", flexDirection: "column", gap: "4px", fontSize: "12px" }}>
+                <span>属性字体</span>
+                <select
+                  value={attributeFontFamily}
+                  onChange={(e) => setAttributeFontFamily(e.target.value)}
+                  style={{ padding: "4px 8px", borderRadius: "4px", border: "1px solid #d1d5db" }}
+                >
+                  <option value="SimSun">宋体 (SimSun)</option>
+                  <option value="Microsoft YaHei">微软雅黑 (YaHei)</option>
+                  <option value="KaiTi">楷体 (KaiTi)</option>
+                  <option value="SimHei">黑体 (SimHei)</option>
+                  <option value="Arial">Arial</option>
+                  <option value="Georgia">Georgia</option>
+                </select>
+              </label>
+              <label style={{ display: "flex", flexDirection: "column", gap: "4px", fontSize: "12px" }}>
+                <span>实体字体大小 (px)</span>
+                <input
+                  type="number"
+                  list="ea-font-size-presets"
+                  min={8}
+                  max={36}
+                  value={entityFontSize}
+                  onChange={(e) => setEntityFontSize(Math.max(8, Number(e.target.value)))}
+                  style={{ padding: "4px 8px", borderRadius: "4px", border: "1px solid #d1d5db" }}
+                />
+              </label>
+              <label style={{ display: "flex", flexDirection: "column", gap: "4px", fontSize: "12px" }}>
+                <span>属性字体大小 (px)</span>
+                <input
+                  type="number"
+                  list="ea-font-size-presets"
+                  min={8}
+                  max={36}
+                  value={attributeFontSize}
+                  onChange={(e) => setAttributeFontSize(Math.max(8, Number(e.target.value)))}
+                  style={{ padding: "4px 8px", borderRadius: "4px", border: "1px solid #d1d5db" }}
+                />
+              </label>
+              <label style={{ display: "flex", flexDirection: "column", gap: "4px", fontSize: "12px" }}>
+                <span>实体横向内边距 (px)</span>
+                <input
+                  type="number"
+                  list="ea-padding-x-presets"
+                  min={0}
+                  max={50}
+                  value={entityPaddingX}
+                  onChange={(e) => setEntityPaddingX(Math.max(0, Number(e.target.value)))}
+                  style={{ padding: "4px 8px", borderRadius: "4px", border: "1px solid #d1d5db" }}
+                />
+              </label>
+              <label style={{ display: "flex", flexDirection: "column", gap: "4px", fontSize: "12px" }}>
+                <span>实体纵向内边距 (px)</span>
+                <input
+                  type="number"
+                  list="ea-padding-y-presets"
+                  min={0}
+                  max={50}
+                  value={entityPaddingY}
+                  onChange={(e) => setEntityPaddingY(Math.max(0, Number(e.target.value)))}
+                  style={{ padding: "4px 8px", borderRadius: "4px", border: "1px solid #d1d5db" }}
+                />
+              </label>
+              <label style={{ display: "flex", flexDirection: "column", gap: "4px", fontSize: "12px" }}>
+                <span>属性横向内边距 (px)</span>
+                <input
+                  type="number"
+                  list="ea-padding-x-presets"
+                  min={0}
+                  max={50}
+                  value={attributePaddingX}
+                  onChange={(e) => setAttributePaddingX(Math.max(0, Number(e.target.value)))}
+                  style={{ padding: "4px 8px", borderRadius: "4px", border: "1px solid #d1d5db" }}
+                />
+              </label>
+              <label style={{ display: "flex", flexDirection: "column", gap: "4px", fontSize: "12px" }}>
+                <span>属性纵向内边距 (px)</span>
+                <input
+                  type="number"
+                  list="ea-padding-y-presets"
+                  min={0}
+                  max={50}
+                  value={attributePaddingY}
+                  onChange={(e) => setAttributePaddingY(Math.max(0, Number(e.target.value)))}
+                  style={{ padding: "4px 8px", borderRadius: "4px", border: "1px solid #d1d5db" }}
+                />
+              </label>
+              <label style={{ display: "flex", flexDirection: "column", gap: "4px", fontSize: "12px" }}>
+                <span>连线粗细 (px)</span>
+                <input
+                  type="number"
+                  list="ea-border-presets"
+                  min={1}
+                  max={8}
+                  value={edgeWidth}
+                  onChange={(e) => setEdgeWidth(Math.max(1, Number(e.target.value)))}
+                  style={{ padding: "4px 8px", borderRadius: "4px", border: "1px solid #d1d5db" }}
+                />
+              </label>
+              <label className="checkbox-label">
+                <input
+                  type="checkbox"
+                  checked={underlinePrimaryKey}
+                  onChange={(e) => setUnderlinePrimaryKey(e.target.checked)}
+                />
+                <span>主键带下划线</span>
+              </label>
+            </div>
+          </div>
+        </section>
+
+        <section className="canvas-panel ea-canvas-panel" id="ea-export-target">
+          {hasResult ? (
+            <ReactFlow
+              nodes={nodes}
+              edges={edges}
+              fitView
+              onNodesChange={handleNodesChange}
+              nodeTypes={nodeTypes}
+              edgeTypes={edgeTypes}
+              defaultEdgeOptions={{
+                type: "noGap",
+                markerEnd: undefined
+              }}
+              snapToGrid
+              snapGrid={[10, 10]}
+              onNodeContextMenu={handleNodeContextMenu}
+              onPaneClick={handlePaneClick}
+              onPaneContextMenu={handlePaneContextMenu}
+            >
+              <Controls />
+            </ReactFlow>
+          ) : (
+            <div className="er-placeholder">
+              <p className="placeholder-hint">请先粘贴 MySQL DDL 并点击“生成属性图”。</p>
+            </div>
+          )}
+        </section>
+      </section>
+
+      {contextMenu.visible && (
+        <div
+          style={{
+            position: "fixed",
+            top: contextMenu.y,
+            left: contextMenu.x,
+            zIndex: 1000,
+            backgroundColor: "#ffffff",
+            border: "1px solid #e5e7eb",
+            borderRadius: "8px",
+            boxShadow: "0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05)",
+            padding: "12px",
+            minWidth: "240px",
+            display: "flex",
+            flexDirection: "column",
+            gap: "10px",
+            fontSize: "12px"
+          }}
+        >
+          <div style={{ fontWeight: "bold", borderBottom: "1px solid #f3f4f6", paddingBottom: "6px", marginBottom: "4px" }}>
+            实体 【{contextMenu.tableName}】 排版配置
+          </div>
+          
+          <button
+            onClick={() => {
+              const count = contextMenu.attributeCount;
+              const recommendedDirs = count <= 2 ? 2 : count <= 5 ? 3 : 4;
+              const maxAttrs = Math.ceil(count / recommendedDirs);
+              const recommendedLen = count <= 8 ? 20 : Math.max(60, 40 + (maxAttrs - 1) * 20);
+
+              setLayoutOverrides((prev) => ({
+                ...prev,
+                [contextMenu.entityId]: {
+                  directionsCount: recommendedDirs,
+                  edgeLength: recommendedLen
+                }
+              }));
+
+              setContextMenu((prev) => ({ ...prev, visible: false }));
+            }}
+            style={{
+              backgroundColor: "#3b82f6",
+              color: "#ffffff",
+              border: "none",
+              padding: "6px 12px",
+              borderRadius: "4px",
+              cursor: "pointer",
+              fontWeight: "500",
+              textAlign: "center"
+            }}
+          >
+            一键自动排版 (推荐配置)
+          </button>
+
+          <label style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
+            <span>属性分布方向数 (当前属性数: {contextMenu.attributeCount})</span>
+            <select
+              value={
+                layoutOverrides[contextMenu.entityId]?.directionsCount ??
+                (contextMenu.attributeCount <= 2 ? 2 : contextMenu.attributeCount <= 5 ? 3 : 4)
+              }
+              onChange={(e) => {
+                const val = Number(e.target.value);
+                setLayoutOverrides((prev) => ({
+                  ...prev,
+                  [contextMenu.entityId]: {
+                    ...prev[contextMenu.entityId],
+                    directionsCount: val
+                  }
+                }));
+              }}
+              style={{ padding: "4px", borderRadius: "4px", border: "1px solid #d1d5db" }}
+            >
+              <option value={1}>1个方向 (全部靠右)</option>
+              <option value={2}>2个方向 (左右分布)</option>
+              <option value={3}>3个方向 (左、上、右分布)</option>
+              <option value={4}>4个方向 (上、下、左、右分布)</option>
+            </select>
+          </label>
+
+          <label style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
+            <span>
+              连接线长度 (px)
+              <span style={{ color: "#9ca3af", marginLeft: "4px" }}>
+                (推荐:{" "}
+                {contextMenu.attributeCount <= 8
+                  ? 20
+                  : Math.max(
+                      60,
+                      40 +
+                        (Math.ceil(
+                          contextMenu.attributeCount /
+                            (layoutOverrides[contextMenu.entityId]?.directionsCount ??
+                              (contextMenu.attributeCount <= 2 ? 2 : contextMenu.attributeCount <= 5 ? 3 : 4))
+                        ) -
+                          1) *
+                          20
+                    )}
+                px)
+              </span>
+            </span>
+            <input
+              type="number"
+              min={0}
+              max={300}
+              value={
+                layoutOverrides[contextMenu.entityId]?.edgeLength ??
+                (contextMenu.attributeCount <= 8
+                  ? 20
+                  : Math.max(
+                      60,
+                      40 +
+                        (Math.ceil(
+                          contextMenu.attributeCount /
+                            (layoutOverrides[contextMenu.entityId]?.directionsCount ??
+                              (contextMenu.attributeCount <= 2 ? 2 : contextMenu.attributeCount <= 5 ? 3 : 4))
+                        ) -
+                          1) *
+                          20
+                    ))
+              }
+              onChange={(e) => {
+                const val = Math.max(0, Number(e.target.value));
+                setLayoutOverrides((prev) => ({
+                  ...prev,
+                  [contextMenu.entityId]: {
+                    ...prev[contextMenu.entityId],
+                    edgeLength: val
+                  }
+                }));
+              }}
+              style={{ padding: "4px 8px", borderRadius: "4px", border: "1px solid #d1d5db" }}
+            />
+          </label>
+
+          <button
+            onClick={() => setContextMenu((prev) => ({ ...prev, visible: false }))}
+            style={{
+              border: "1px solid #d1d5db",
+              backgroundColor: "#ffffff",
+              padding: "4px",
+              borderRadius: "4px",
+              cursor: "pointer",
+              marginTop: "4px"
+            }}
+          >
+            关闭
+          </button>
+        </div>
+      )}
+    </>
+  );
+};

@@ -1,0 +1,181 @@
+import type { ChangeEvent } from "react";
+import { NodeStyleConfig, defaultNodeStyle } from "../core/types";
+
+type InputPanelProps = {
+  value: string;
+  onChange: (value: string) => void;
+  errorMessage: string;
+  nodeStyle: NodeStyleConfig;
+  onNodeStyleChange: (next: NodeStyleConfig) => void;
+};
+
+export const InputPanel = ({
+  value,
+  onChange,
+  errorMessage,
+  nodeStyle,
+  onNodeStyleChange
+}: InputPanelProps) => {
+  const handleStyleFieldChange = (
+    field: keyof NodeStyleConfig,
+    rawValue: string,
+    asNumber: boolean
+  ) => {
+    onNodeStyleChange({
+      ...nodeStyle,
+      [field]: asNumber ? Number(rawValue) : rawValue
+    });
+  };
+
+  return (
+    <section className="input-panel">
+      <h2>结构化输入（JSON）</h2>
+      <textarea
+        className="code-input"
+        value={value}
+        onChange={(event: ChangeEvent<HTMLTextAreaElement>) => onChange(event.target.value)}
+        spellCheck={false}
+      />
+      {errorMessage ? <p className="error-text">{errorMessage}</p> : null}
+
+      <div className="style-panel">
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px" }}>
+          <h3 style={{ margin: 0 }}>节点样式配置</h3>
+          <button
+            type="button"
+            onClick={() => onNodeStyleChange(defaultNodeStyle)}
+            style={{
+              border: "1px solid #d1d5db",
+              background: "#f9fafb",
+              padding: "2px 8px",
+              borderRadius: "4px",
+              fontSize: "12px",
+              cursor: "pointer"
+            }}
+          >
+            重置样式
+          </button>
+        </div>
+        <div className="style-grid">
+          <label>
+            <span>边框颜色</span>
+            <input
+              type="color"
+              value={nodeStyle.borderColor}
+              onChange={(event: ChangeEvent<HTMLInputElement>) =>
+                handleStyleFieldChange("borderColor", event.target.value, false)
+              }
+            />
+          </label>
+          <label>
+            <span>背景颜色</span>
+            <input
+              type="color"
+              value={nodeStyle.backgroundColor}
+              onChange={(event: ChangeEvent<HTMLInputElement>) =>
+                handleStyleFieldChange("backgroundColor", event.target.value, false)
+              }
+            />
+          </label>
+          <label>
+            <span>字体颜色</span>
+            <input
+              type="color"
+              value={nodeStyle.fontColor}
+              onChange={(event: ChangeEvent<HTMLInputElement>) =>
+                handleStyleFieldChange("fontColor", event.target.value, false)
+              }
+            />
+          </label>
+          <label>
+            <span>边框粗细</span>
+            <input
+              type="number"
+              min={1}
+              max={8}
+              value={nodeStyle.borderWidth}
+              onChange={(event: ChangeEvent<HTMLInputElement>) =>
+                handleStyleFieldChange("borderWidth", event.target.value, true)
+              }
+            />
+          </label>
+          <label>
+            <span>圆角半径</span>
+            <input
+              type="number"
+              min={0}
+              max={24}
+              value={nodeStyle.borderRadius}
+              onChange={(event: ChangeEvent<HTMLInputElement>) =>
+                handleStyleFieldChange("borderRadius", event.target.value, true)
+              }
+            />
+          </label>
+          <label>
+            <span>字体大小</span>
+            <input
+              type="number"
+              min={12}
+              max={40}
+              value={nodeStyle.fontSize}
+              onChange={(event: ChangeEvent<HTMLInputElement>) =>
+                handleStyleFieldChange("fontSize", event.target.value, true)
+              }
+            />
+          </label>
+          <label>
+            <span>字体</span>
+            <select
+              value={nodeStyle.fontFamily || "SimSun"}
+              onChange={(event: ChangeEvent<HTMLSelectElement>) =>
+                handleStyleFieldChange("fontFamily", event.target.value, false)
+              }
+            >
+              <option value="SimSun">宋体 (SimSun)</option>
+              <option value="Microsoft YaHei">微软雅黑 (YaHei)</option>
+              <option value="KaiTi">楷体 (KaiTi)</option>
+              <option value="SimHei">黑体 (SimHei)</option>
+              <option value="Arial">Arial</option>
+              <option value="Georgia">Georgia</option>
+            </select>
+          </label>
+          <label>
+            <span>功能文字方向</span>
+            <select
+              value={nodeStyle.functionTextDirection}
+              onChange={(event: ChangeEvent<HTMLSelectElement>) =>
+                handleStyleFieldChange("functionTextDirection", event.target.value, false)
+              }
+            >
+              <option value="top-to-bottom">从上到下</option>
+              <option value="right-to-left">从右到左</option>
+            </select>
+          </label>
+          <label>
+            <span>功能项间隔</span>
+            <input
+              type="range"
+              min={20}
+              max={160}
+              step={10}
+              value={nodeStyle.functionGap}
+              onChange={(event: ChangeEvent<HTMLInputElement>) =>
+                handleStyleFieldChange("functionGap", event.target.value, true)
+              }
+            />
+          </label>
+          <label className="checkbox-label">
+            <span>统一功能项高度</span>
+            <input
+              type="checkbox"
+              checked={nodeStyle.unifiedHeight}
+              onChange={(event: ChangeEvent<HTMLInputElement>) =>
+                onNodeStyleChange({ ...nodeStyle, unifiedHeight: event.target.checked })
+              }
+            />
+          </label>
+        </div>
+      </div>
+    </section>
+  );
+};
