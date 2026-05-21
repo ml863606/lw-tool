@@ -3,19 +3,38 @@ import { GraphEdge, GraphNode, ModuleTreeNode, NodeKind, NodeStyleConfig } from 
 const calcNodeSize = (
   label: string,
   kind: NodeKind,
+  level: number,
+  style: NodeStyleConfig,
   fixedFunctionHeight?: number
 ): Pick<GraphNode, "width" | "height"> => {
-  if (kind === "function") {
-    const width = 64;
-    const height = fixedFunctionHeight ?? Math.max(120, label.length * 28);
+  if (style.layoutDirection === "LR") {
+    // Left-to-Right tree
+    if (level === 0) {
+      // Root node is a vertical rectangle
+      const width = style.functionWidth;
+      const height = Math.max(160, label.length * 28 + 48);
+      return { width, height };
+    } else {
+      // All other nodes are horizontal rectangles
+      const minWidth = 120;
+      const width = Math.max(minWidth, label.length * 24 + 48);
+      const height = 54;
+      return { width, height };
+    }
+  } else {
+    // Top-to-Bottom tree (Original)
+    if (kind === "function") {
+      const width = style.functionWidth;
+      const height = fixedFunctionHeight ?? Math.max(120, label.length * 28);
+      return { width, height };
+    }
+
+    const minWidth = 120;
+    const width = Math.max(minWidth, label.length * 24 + 48);
+    const height = 54;
+
     return { width, height };
   }
-
-  const minWidth = 120;
-  const width = Math.max(minWidth, label.length * 24 + 48);
-  const height = 54;
-
-  return { width, height };
 };
 
 export const treeToGraph = (
@@ -27,7 +46,7 @@ export const treeToGraph = (
   let idSeed = 0;
 
   let fixedFunctionHeight: number | undefined;
-  if (style.unifiedHeight) {
+  if (style.unifiedHeight && style.layoutDirection === "TB") {
     let maxHeight = 120;
     const findMaxHeight = (node: ModuleTreeNode, level: number) => {
       const kind = inferKind(node, level);
@@ -55,7 +74,7 @@ export const treeToGraph = (
     idSeed += 1;
     const id = `n-${idSeed}`;
     const kind = inferKind(node, level);
-    const size = calcNodeSize(node.name, kind, fixedFunctionHeight);
+    const size = calcNodeSize(node.name, kind, level, style, fixedFunctionHeight);
 
     nodes.push({
       id,

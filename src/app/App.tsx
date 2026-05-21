@@ -7,23 +7,41 @@ import { SqlTableGenerator } from "../components/SqlTableGenerator";
 import { UseCaseGenerator } from "../components/UseCaseGenerator";
 import { ErGenerator } from "../components/ErGenerator";
 import { EntityAttributeGenerator } from "../components/EntityAttributeGenerator";
+import { FlowchartGenerator } from "../components/FlowchartGenerator";
+import { ModuleGeneratorV2 } from "../components/ModuleGeneratorV2";
 import { Toolbar } from "../components/Toolbar";
 import { buildLayout } from "../core/layout";
 import { parseModuleTree } from "../core/parser";
 import { treeToGraph } from "../core/transformer";
 import { defaultNodeStyle, NodeKind, NodeStyleConfig } from "../core/types";
 import { exportToVisio } from "../core/visio-exporter";
-
 const defaultJson = JSON.stringify({
   sys_name: "高校毕业生去向跟踪与统计系统",
   platform: [
     {
       name: "管理员(PC端)",
-      module: ["登录中心", "学院管理", "辅导员管理", "专业管理", "去向类型管理", "毕业生档案管理", "数据统计分析"]
+      module: [
+        "登录中心",
+        {
+          "name": "基础数据管理",
+          "sub": ["学院管理", "辅导员管理", "专业管理", "去向类型管理"]
+        },
+        "毕业生档案管理",
+        {
+          "name": "统计分析",
+          "sub": ["去向率统计", "图表展示", "报表导出"]
+        }
+      ]
     },
     {
       name: "辅导员(PC端)",
-      module: ["登录中心", "毕业生信息管理"]
+      module: [
+        "登录中心",
+        {
+          "name": "毕业生档案",
+          "sub": ["信息浏览", "去向更新"]
+        }
+      ]
     }
   ]
 }, null, 2);
@@ -34,14 +52,16 @@ type NodeData = {
   kind: NodeKind;
 };
 
-type GeneratorTab = "module" | "usecase" | "table" | "er" | "ea";
+type GeneratorTab = "module" | "module2" | "usecase" | "table" | "er" | "ea" | "flowchart";
 
 const TAB_ITEMS: Array<{ key: GeneratorTab; label: string }> = [
   { key: "module", label: "功能模块图" },
+  { key: "module2", label: "功能模块图2" },
   { key: "usecase", label: "用例图" },
   { key: "table", label: "三线表生成" },
   { key: "er", label: "ER图生成" },
-  { key: "ea", label: "实体属性图" }
+  { key: "ea", label: "实体属性图" },
+  { key: "flowchart", label: "流程图生成" }
 ];
 
 type TreeLayoutNode = {
@@ -380,6 +400,7 @@ export const App = () => {
           <Toolbar
             generating={generating}
             showGrid={showGrid}
+            disableBeautify={nodeStyle.layoutDirection === "LR"}
             onGenerate={handleGenerate}
             onToggleGrid={() => setShowGrid((prev) => !prev)}
             onBeautify={() => void handleBeautify()}
@@ -404,12 +425,16 @@ export const App = () => {
             />
           </section>
         </>
+      ) : activeTab === "module2" ? (
+        <ModuleGeneratorV2 />
       ) : activeTab === "table" ? (
         <SqlTableGenerator />
       ) : activeTab === "usecase" ? (
         <UseCaseGenerator />
       ) : activeTab === "ea" ? (
         <EntityAttributeGenerator />
+      ) : activeTab === "flowchart" ? (
+        <FlowchartGenerator />
       ) : (
         <ErGenerator />
       )}

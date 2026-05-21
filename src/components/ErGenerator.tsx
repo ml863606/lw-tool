@@ -42,8 +42,6 @@ const ENTITY_WIDTH = 180;
 const ENTITY_HEIGHT = 70;
 const ATTRIBUTE_WIDTH = 168;
 const ATTRIBUTE_HEIGHT = 74;
-const RELATION_WIDTH = 110;
-const RELATION_HEIGHT = 70;
 
 const defaultSql = `CREATE TABLE \`department\` (
   \`id\` bigint NOT NULL AUTO_INCREMENT COMMENT '部门ID',
@@ -89,13 +87,20 @@ const AttributeNode = ({ data }: NodeProps<ErNodeData>) => {
 
 const RelationshipNode = ({ data }: NodeProps<ErNodeData>) => {
   return (
-    <div className="er-relationship-shell">
+    <div className="er-relationship-shell" style={{ width: "100%", height: "100%", position: "relative" }}>
       <Handle type="target" position={Position.Left} />
       <Handle type="source" position={Position.Right} />
       <Handle type="target" position={Position.Top} />
       <Handle type="source" position={Position.Bottom} />
-      <div className="er-relationship-node">
-        <span>{data.label}</span>
+      
+      <div style={{ position: "absolute", inset: 0 }}>
+        <svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" style={{ display: "block" }}>
+          <polygon points="50,0 100,50 50,100 0,50" fill="#ffffff" stroke="#111827" strokeWidth="2" />
+        </svg>
+      </div>
+      
+      <div style={{ position: "relative", zIndex: 1, display: "flex", alignItems: "center", justifyContent: "center", width: "100%", height: "100%", padding: "10px" }}>
+        <span style={{ fontSize: "12px", textAlign: "center", color: "#111827", wordBreak: "break-all" }}>{data.label}</span>
       </div>
     </div>
   );
@@ -196,11 +201,14 @@ const graphToFlow = (
   graph: ErGraph,
   mode: LayoutMode,
   startSide: StartSide,
-  showCollisionDebug: boolean
+  showCollisionDebug: boolean,
+  relationWidth: number,
+  relationHeight: number,
+  relationOffset: number,
+  entityGapX: number,
+  entityGapY: number,
+  attributeOffset: number
 ): { nodes: Node<ErNodeData>[]; edges: Edge[] } => {
-  const entityGapX = mode === "compact" ? 440 : 560;
-  const entityGapY = mode === "compact" ? 300 : 380;
-  const attributeOffset = mode === "compact" ? 150 : 190;
   const attributeLaneGap = mode === "compact" ? 92 : 112;
   const attributeSearchStep = mode === "compact" ? 24 : 32;
   const relationSearchStep = mode === "compact" ? 36 : 52;
@@ -348,13 +356,13 @@ const graphToFlow = (
       .join("、");
 
     const relationshipNodeId = `relationship-${relation.id}`;
-    const preferredCenterX = (fromCenter.x + toCenter.x) / 2 + (fromSide === "left" ? -40 : fromSide === "right" ? 40 : 0);
-    const preferredCenterY = (fromCenter.y + toCenter.y) / 2 + (toSide === "top" ? -40 : toSide === "bottom" ? 40 : 0);
+    const preferredCenterX = (fromCenter.x + toCenter.x) / 2 + (fromSide === "left" ? -relationOffset : fromSide === "right" ? relationOffset : 0);
+    const preferredCenterY = (fromCenter.y + toCenter.y) / 2 + (toSide === "top" ? -relationOffset : toSide === "bottom" ? relationOffset : 0);
     const initialRelationRect: Rect = {
-      x: preferredCenterX - RELATION_WIDTH / 2,
-      y: preferredCenterY - RELATION_HEIGHT / 2 + relationIndex * 4,
-      width: RELATION_WIDTH,
-      height: RELATION_HEIGHT
+      x: preferredCenterX - relationWidth / 2,
+      y: preferredCenterY - relationHeight / 2 + relationIndex * 4,
+      width: relationWidth,
+      height: relationHeight
     };
     const relationRect = findFreeRect(initialRelationRect, occupiedRects, relationSearchStep);
 
@@ -369,8 +377,8 @@ const graphToFlow = (
         kind: "relationship"
       },
       style: {
-        width: RELATION_WIDTH,
-        height: RELATION_HEIGHT
+        width: relationWidth,
+        height: relationHeight
       }
     });
 
@@ -441,6 +449,14 @@ export const ErGenerator = () => {
   const [startSide, setStartSide] = useState<StartSide>("top");
   const [showCollisionDebug, setShowCollisionDebug] = useState(false);
 
+  // Relationship styling and lengths configuration states
+  const [relationWidth, setRelationWidth] = useState(110);
+  const [relationHeight, setRelationHeight] = useState(70);
+  const [relationOffset, setRelationOffset] = useState(40);
+  const [entityGapX, setEntityGapX] = useState(440);
+  const [entityGapY, setEntityGapY] = useState(300);
+  const [attributeOffset, setAttributeOffset] = useState(150);
+
   const hasResult = nodes.length > 0;
   const nodeTypes = useMemo(
     () => ({
@@ -452,14 +468,36 @@ export const ErGenerator = () => {
     []
   );
 
-  const generateFlow = useCallback((inputSql: string, mode: LayoutMode, side: StartSide, showDebug: boolean) => {
+  const generateFlow = useCallback((
+    inputSql: string,
+    mode: LayoutMode,
+    side: StartSide,
+    showDebug: boolean,
+    relW: number,
+    relH: number,
+    relOff: number,
+    gapX: number,
+    gapY: number,
+    attrOff: number
+  ) => {
     const graph = parseMySqlDdlToErGraph(inputSql);
-    return graphToFlow(graph, mode, side, showDebug);
+    return graphToFlow(graph, mode, side, showDebug, relW, relH, relOff, gapX, gapY, attrOff);
   }, []);
 
   const handleGenerate = () => {
     try {
-      const flow = generateFlow(sqlText, layoutMode, startSide, showCollisionDebug);
+      const flow = generateFlow(
+        sqlText,
+        layoutMode,
+        startSide,
+        showCollisionDebug,
+        relationWidth,
+        relationHeight,
+        relationOffset,
+        entityGapX,
+        entityGapY,
+        attributeOffset
+      );
       setNodes(flow.nodes);
       setEdges(flow.edges);
       setErrorMessage("");
@@ -472,7 +510,18 @@ export const ErGenerator = () => {
 
   const handleBeautify = () => {
     try {
-      const flow = generateFlow(sqlText, layoutMode, startSide, showCollisionDebug);
+      const flow = generateFlow(
+        sqlText,
+        layoutMode,
+        startSide,
+        showCollisionDebug,
+        relationWidth,
+        relationHeight,
+        relationOffset,
+        entityGapX,
+        entityGapY,
+        attributeOffset
+      );
       setNodes(flow.nodes);
       setEdges(flow.edges);
       setErrorMessage("");
@@ -481,11 +530,34 @@ export const ErGenerator = () => {
     }
   };
 
+  const handleLayoutModeChange = (mode: LayoutMode) => {
+    setLayoutMode(mode);
+    if (mode === "compact") {
+      setEntityGapX(440);
+      setEntityGapY(300);
+      setAttributeOffset(150);
+    } else {
+      setEntityGapX(560);
+      setEntityGapY(380);
+      setAttributeOffset(190);
+    }
+  };
+
+  const handleResetStyles = () => {
+    setRelationWidth(110);
+    setRelationHeight(70);
+    setRelationOffset(40);
+    setEntityGapX(layoutMode === "compact" ? 440 : 560);
+    setEntityGapY(layoutMode === "compact" ? 300 : 380);
+    setAttributeOffset(layoutMode === "compact" ? 150 : 190);
+  };
+
   const handleReset = () => {
     setSqlText(defaultSql);
     setNodes([]);
     setEdges([]);
     setErrorMessage("");
+    handleResetStyles();
   };
 
   const handleExportPng = useCallback(async () => {
@@ -517,7 +589,7 @@ export const ErGenerator = () => {
         <div className="toolbar-actions">
           <label>
             布局模式
-            <select value={layoutMode} onChange={(event) => setLayoutMode(event.target.value as LayoutMode)}>
+            <select value={layoutMode} onChange={(event) => handleLayoutModeChange(event.target.value as LayoutMode)}>
               <option value="compact">紧凑矩阵</option>
               <option value="sparse">大图疏散</option>
             </select>
@@ -566,6 +638,105 @@ export const ErGenerator = () => {
           <p className="usecase-tip">当前按 Chen ER 图渲染：实体（矩形）+ 属性（椭圆）+ 关系（菱形）。</p>
           <p className="usecase-tip">首版支持 CREATE TABLE 内显式 FOREIGN KEY 关系解析。</p>
           {errorMessage ? <p className="error-text">{errorMessage}</p> : null}
+
+          <div className="style-panel" style={{ marginTop: "16px", paddingTop: "12px", borderTop: "1px solid #e5e7eb" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px" }}>
+              <h3 style={{ margin: 0, fontSize: "14px", fontWeight: 600 }}>图表及关系样式配置</h3>
+              <button
+                type="button"
+                onClick={handleResetStyles}
+                style={{
+                  border: "1px solid #d1d5db",
+                  background: "#f9fafb",
+                  padding: "2px 8px",
+                  borderRadius: "4px",
+                  fontSize: "12px",
+                  cursor: "pointer"
+                }}
+              >
+                重置样式
+              </button>
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
+              <label style={{ display: "flex", flexDirection: "column", gap: "4px", fontSize: "12px" }}>
+                <span>关系菱形宽度 (px)</span>
+                <input
+                  type="number"
+                  list="er-relation-width-presets"
+                  min={50}
+                  max={250}
+                  value={relationWidth}
+                  onChange={(e) => setRelationWidth(Math.max(50, Number(e.target.value)))}
+                  style={{ padding: "4px 8px", borderRadius: "4px", border: "1px solid #d1d5db" }}
+                />
+              </label>
+
+              <label style={{ display: "flex", flexDirection: "column", gap: "4px", fontSize: "12px" }}>
+                <span>关系菱形高度 (px)</span>
+                <input
+                  type="number"
+                  list="er-relation-height-presets"
+                  min={40}
+                  max={200}
+                  value={relationHeight}
+                  onChange={(e) => setRelationHeight(Math.max(40, Number(e.target.value)))}
+                  style={{ padding: "4px 8px", borderRadius: "4px", border: "1px solid #d1d5db" }}
+                />
+              </label>
+
+              <label style={{ display: "flex", flexDirection: "column", gap: "4px", fontSize: "12px" }}>
+                <span>关系连线长度/偏置 (px)</span>
+                <input
+                  type="number"
+                  list="er-relation-offset-presets"
+                  min={0}
+                  max={200}
+                  value={relationOffset}
+                  onChange={(e) => setRelationOffset(Math.max(0, Number(e.target.value)))}
+                  style={{ padding: "4px 8px", borderRadius: "4px", border: "1px solid #d1d5db" }}
+                />
+              </label>
+
+              <label style={{ display: "flex", flexDirection: "column", gap: "4px", fontSize: "12px" }}>
+                <span>实体水平间距 (px)</span>
+                <input
+                  type="number"
+                  list="er-entity-gap-x-presets"
+                  min={200}
+                  max={1000}
+                  value={entityGapX}
+                  onChange={(e) => setEntityGapX(Math.max(200, Number(e.target.value)))}
+                  style={{ padding: "4px 8px", borderRadius: "4px", border: "1px solid #d1d5db" }}
+                />
+              </label>
+
+              <label style={{ display: "flex", flexDirection: "column", gap: "4px", fontSize: "12px" }}>
+                <span>实体垂直间距 (px)</span>
+                <input
+                  type="number"
+                  list="er-entity-gap-y-presets"
+                  min={150}
+                  max={800}
+                  value={entityGapY}
+                  onChange={(e) => setEntityGapY(Math.max(150, Number(e.target.value)))}
+                  style={{ padding: "4px 8px", borderRadius: "4px", border: "1px solid #d1d5db" }}
+                />
+              </label>
+
+              <label style={{ display: "flex", flexDirection: "column", gap: "4px", fontSize: "12px" }}>
+                <span>属性连线长度 (px)</span>
+                <input
+                  type="number"
+                  list="er-attr-offset-presets"
+                  min={50}
+                  max={400}
+                  value={attributeOffset}
+                  onChange={(e) => setAttributeOffset(Math.max(50, Number(e.target.value)))}
+                  style={{ padding: "4px 8px", borderRadius: "4px", border: "1px solid #d1d5db" }}
+                />
+              </label>
+            </div>
+          </div>
         </section>
 
         <section className="canvas-panel er-canvas-panel" id="er-export-target">
@@ -589,6 +760,44 @@ export const ErGenerator = () => {
           )}
         </section>
       </section>
+
+      {/* Preset Datalists */}
+      <datalist id="er-relation-width-presets">
+        <option value="90" />
+        <option value="110" />
+        <option value="130" />
+        <option value="150" />
+      </datalist>
+      <datalist id="er-relation-height-presets">
+        <option value="50" />
+        <option value="60" />
+        <option value="70" />
+        <option value="80" />
+      </datalist>
+      <datalist id="er-relation-offset-presets">
+        <option value="20" />
+        <option value="40" />
+        <option value="60" />
+        <option value="80" />
+      </datalist>
+      <datalist id="er-entity-gap-x-presets">
+        <option value="350" />
+        <option value="440" />
+        <option value="560" />
+        <option value="650" />
+      </datalist>
+      <datalist id="er-entity-gap-y-presets">
+        <option value="250" />
+        <option value="300" />
+        <option value="380" />
+        <option value="450" />
+      </datalist>
+      <datalist id="er-attr-offset-presets">
+        <option value="120" />
+        <option value="150" />
+        <option value="190" />
+        <option value="240" />
+      </datalist>
     </>
   );
 };

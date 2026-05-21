@@ -140,6 +140,18 @@ export const InputPanel = ({
             </select>
           </label>
           <label>
+            <span>树排版方向</span>
+            <select
+              value={nodeStyle.layoutDirection}
+              onChange={(event: ChangeEvent<HTMLSelectElement>) =>
+                handleStyleFieldChange("layoutDirection", event.target.value, false)
+              }
+            >
+              <option value="TB">向下排版 (垂直树)</option>
+              <option value="LR">向右排版 (水平树)</option>
+            </select>
+          </label>
+          <label>
             <span>功能文字方向</span>
             <select
               value={nodeStyle.functionTextDirection}
@@ -152,12 +164,22 @@ export const InputPanel = ({
             </select>
           </label>
           <label>
+            <span>垂直功能节点宽度</span>
+            <input
+              type="number"
+              min={20}
+              max={200}
+              value={nodeStyle.functionWidth}
+              onChange={(event: ChangeEvent<HTMLInputElement>) =>
+                handleStyleFieldChange("functionWidth", event.target.value, true)
+              }
+            />
+          </label>
+          <label>
             <span>功能项间隔</span>
             <input
-              type="range"
-              min={20}
-              max={160}
-              step={10}
+              type="number"
+              min={5}
               value={nodeStyle.functionGap}
               onChange={(event: ChangeEvent<HTMLInputElement>) =>
                 handleStyleFieldChange("functionGap", event.target.value, true)

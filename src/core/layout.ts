@@ -29,7 +29,7 @@ export const buildLayout = async (
     id: "root",
     layoutOptions: {
       "elk.algorithm": "layered",
-      "elk.direction": "DOWN",
+      "elk.direction": nodeStyle.layoutDirection === "LR" ? "RIGHT" : "DOWN",
       "elk.layered.spacing.nodeNodeBetweenLayers": String(nodeStyle.functionGap * 1.5),
       "elk.spacing.nodeNode": String(nodeStyle.functionGap),
       "elk.edgeRouting": "ORTHOGONAL"
@@ -50,7 +50,15 @@ export const buildLayout = async (
 
   const layoutedNodes: Node<NodeData>[] = nodes.map((node) => {
     const target = result.children?.find((item: ElkLayoutNode) => item.id === node.id);
-    const isFunction = node.kind === "function";
+    
+    // Determine if the node should have vertical text
+    let isVerticalText = false;
+    if (nodeStyle.layoutDirection === "LR") {
+      isVerticalText = node.level === 0;
+    } else {
+      isVerticalText = node.kind === "function";
+    }
+
     const isTopToBottom = nodeStyle.functionTextDirection === "top-to-bottom";
 
     return {
@@ -65,8 +73,8 @@ export const buildLayout = async (
         x: target?.x ?? 0,
         y: target?.y ?? 0
       },
-      sourcePosition: Position.Bottom,
-      targetPosition: Position.Top,
+      sourcePosition: nodeStyle.layoutDirection === "LR" ? Position.Right : Position.Bottom,
+      targetPosition: nodeStyle.layoutDirection === "LR" ? Position.Left : Position.Top,
       style: {
         width: node.width,
         height: node.height,
@@ -79,10 +87,10 @@ export const buildLayout = async (
         fontSize: nodeStyle.fontSize,
         color: nodeStyle.fontColor,
         fontFamily: nodeStyle.fontFamily,
-        writingMode: isFunction ? (isTopToBottom ? "vertical-rl" : "vertical-lr") : "horizontal-tb",
-        textOrientation: isFunction ? "upright" : "mixed",
-        letterSpacing: isFunction ? "2px" : undefined,
-        whiteSpace: isFunction ? "normal" : "nowrap",
+        writingMode: isVerticalText ? (isTopToBottom ? "vertical-rl" : "vertical-lr") : "horizontal-tb",
+        textOrientation: isVerticalText ? "upright" : "mixed",
+        letterSpacing: isVerticalText ? "2px" : undefined,
+        whiteSpace: isVerticalText ? "normal" : "nowrap",
         lineHeight: 1.2,
         boxSizing: "border-box"
       }

@@ -580,3 +580,74 @@ body,
     grid-template-columns: 1fr;
   }
 }
+
+/* Flowchart shapes */
+.flow-node-base {
+  background: #ffffff;
+  border: 1px solid #111827;
+  color: #111827;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  text-align: center;
+  white-space: nowrap;
+  position: relative;
+  min-width: 30px;
+  min-height: 20px;
+}
+
+.flow-shape-rect {
+  border-radius: 0;
+}
+
+.flow-shape-rounded {
+  border-radius: 8px;
+}
+
+.flow-shape-stadium {
+  border-radius: 9999px;
+}
+
+.flow-shape-circle {
+  border-radius: 50%;
+  aspect-ratio: 1 / 1;
+}
+
+.flow-shape-subroutine {
+  border-style: double !important;
+}
+
+.flow-shape-database {
+  border-radius: 10px / 5px;
+}
+
+.flow-shape-diamond {
+  border-color: transparent !important;
+  background: transparent !important;
+  aspect-ratio: 1 / 1;
+}
+
+.flow-shape-diamond::before {
+  content: "";
+  position: absolute;
+  top: 14.6%;
+  left: 14.6%;
+  width: 70.7%;
+  height: 70.7%;
+  border: var(--flow-border-width, 1px) solid var(--flow-border-color, #111827) !important;
+  background: var(--flow-bg, #ffffff) !important;
+  transform: rotate(45deg);
+  box-sizing: border-box;
+}
+
+.flow-diamond-text {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+}
+

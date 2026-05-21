@@ -30,6 +30,8 @@ export type NodeStyleConfig = {
   fontColor: string;
   fontFamily?: string;
   functionTextDirection: "top-to-bottom" | "right-to-left";
+  layoutDirection: "TB" | "LR";
+  functionWidth: number;
   functionGap: number;
   unifiedHeight: boolean;
 };
@@ -43,6 +45,8 @@ export const defaultNodeStyle: NodeStyleConfig = {
   fontColor: "#111827",
   fontFamily: "SimSun",
   functionTextDirection: "top-to-bottom",
+  layoutDirection: "TB",
+  functionWidth: 64,
   functionGap: 40,
   unifiedHeight: true
 };
