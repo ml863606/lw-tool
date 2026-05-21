@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toPng } from "html-to-image";
 import {
   BaseEdge,
@@ -11,8 +11,10 @@ import {
   NodeProps,
   Position,
   ReactFlow,
+  ReactFlowProvider,
   applyNodeChanges,
-  getStraightPath
+  getStraightPath,
+  useReactFlow
 } from "reactflow";
 import { parseMySqlDdlToErGraph } from "../core/er/ddlParser";
 import { ErGraph } from "../types/er";
@@ -129,10 +131,30 @@ CREATE TABLE \`user_account\` (
   CONSTRAINT \`fk_user_dept\` FOREIGN KEY (\`dept_id\`) REFERENCES \`department\` (\`id\`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户表';`;
 
-const EntityNode = ({ data }: NodeProps<EaNodeData>) => {
+const EntityNode = ({ id, data }: NodeProps<EaNodeData>) => {
   const sideSlots = Array.from({ length: SIDE_HANDLE_COUNT }, (_, index) => index);
   const padX = data.paddingX !== undefined ? data.paddingX : 10;
   const padY = data.paddingY !== undefined ? data.paddingY : 3;
+  const [isEditing, setIsEditing] = useState(false);
+  const [editValue, setEditValue] = useState(data.label);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const { setNodes } = useReactFlow();
+
+  const commitEdit = (value: string) => {
+    const trimmed = value.trim() || data.label;
+    setNodes((nds) =>
+      nds.map((n) => n.id === id ? { ...n, data: { ...n.data, label: trimmed } } : n)
+    );
+    setEditValue(trimmed);
+    setIsEditing(false);
+  };
+
+  useEffect(() => {
+    if (isEditing && inputRef.current) {
+      inputRef.current.focus();
+      inputRef.current.select();
+    }
+  }, [isEditing]);
 
   return (
     <div
@@ -144,6 +166,7 @@ const EntityNode = ({ data }: NodeProps<EaNodeData>) => {
         padding: `${padY}px ${padX}px`,
         boxSizing: "border-box"
       }}
+      onDoubleClick={(e) => { e.stopPropagation(); setEditValue(data.label); setIsEditing(true); }}
     >
       {sideSlots.map((slot) => (
         <Handle
@@ -181,7 +204,31 @@ const EntityNode = ({ data }: NodeProps<EaNodeData>) => {
           style={{ left: `${((slot + 1) * 100) / (SIDE_HANDLE_COUNT + 1)}%` }}
         />
       ))}
-      <span>{data.label}</span>
+      {isEditing ? (
+        <input
+          ref={inputRef}
+          value={editValue}
+          onChange={(e) => setEditValue(e.target.value)}
+          onBlur={(e) => commitEdit(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") commitEdit(editValue);
+            if (e.key === "Escape") setIsEditing(false);
+          }}
+          style={{
+            fontFamily: "inherit",
+            fontSize: "inherit",
+            border: "none",
+            outline: "1px solid #3b82f6",
+            background: "transparent",
+            textAlign: "center",
+            width: "100%",
+            padding: 0,
+            cursor: "text"
+          }}
+        />
+      ) : (
+        <span title="双击编辑" style={{ cursor: "text" }}>{data.label}</span>
+      )}
     </div>
   );
 };
@@ -204,9 +251,29 @@ const NoGapStraightEdge = ({ id, sourceX, sourceY, targetX, targetY, style }: Ed
   return <BaseEdge id={id} path={path} style={style} />;
 };
 
-const AttributeNode = ({ data }: NodeProps<EaNodeData>) => {
+const AttributeNode = ({ id, data }: NodeProps<EaNodeData>) => {
   const padX = data.paddingX !== undefined ? data.paddingX : 10;
   const padY = data.paddingY !== undefined ? data.paddingY : 3;
+  const [isEditing, setIsEditing] = useState(false);
+  const [editValue, setEditValue] = useState(data.label);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const { setNodes } = useReactFlow();
+
+  const commitEdit = (value: string) => {
+    const trimmed = value.trim() || data.label;
+    setNodes((nds) =>
+      nds.map((n) => n.id === id ? { ...n, data: { ...n.data, label: trimmed } } : n)
+    );
+    setEditValue(trimmed);
+    setIsEditing(false);
+  };
+
+  useEffect(() => {
+    if (isEditing && inputRef.current) {
+      inputRef.current.focus();
+      inputRef.current.select();
+    }
+  }, [isEditing]);
 
   return (
     <div
@@ -218,12 +285,43 @@ const AttributeNode = ({ data }: NodeProps<EaNodeData>) => {
         padding: `${padY}px ${padX}px`,
         boxSizing: "border-box"
       }}
+      onDoubleClick={(e) => { e.stopPropagation(); setEditValue(data.label); setIsEditing(true); }}
     >
       <Handle id="left" type="target" position={Position.Left} />
       <Handle id="right" type="target" position={Position.Right} />
       <Handle id="top" type="target" position={Position.Top} />
       <Handle id="bottom" type="target" position={Position.Bottom} />
-      <span className={(data.isKey && data.underlinePrimaryKey) ? "ea-attribute-key" : undefined}>{data.label}</span>
+      {isEditing ? (
+        <input
+          ref={inputRef}
+          value={editValue}
+          onChange={(e) => setEditValue(e.target.value)}
+          onBlur={(e) => commitEdit(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") commitEdit(editValue);
+            if (e.key === "Escape") setIsEditing(false);
+          }}
+          style={{
+            fontFamily: "inherit",
+            fontSize: "inherit",
+            border: "none",
+            outline: "1px solid #3b82f6",
+            background: "transparent",
+            textAlign: "center",
+            width: "100%",
+            padding: 0,
+            cursor: "text"
+          }}
+        />
+      ) : (
+        <span
+          className={(data.isKey && data.underlinePrimaryKey) ? "ea-attribute-key" : undefined}
+          title="双击编辑"
+          style={{ cursor: "text" }}
+        >
+          {data.label}
+        </span>
+      )}
     </div>
   );
 };
@@ -687,11 +785,76 @@ const graphToEntityAttributeFlow = (
   return { nodes, edges };
 };
 
+type ParsedTable = { id: string; label: string };
+
+type InnerFlowProps = {
+  nodes: Node<EaNodeData>[];
+  edges: Edge[];
+  nodeTypes: Record<string, React.ComponentType<any>>;
+  edgeTypes: Record<string, React.ComponentType<any>>;
+  handleNodesChange: (changes: NodeChange[]) => void;
+  handleNodeContextMenu: (event: React.MouseEvent, node: Node) => void;
+  handlePaneClick: () => void;
+  handlePaneContextMenu: (event: React.MouseEvent) => void;
+  locateTargetId: string | null;
+  onLocateDone: () => void;
+};
+
+const InnerFlow = ({
+  nodes,
+  edges,
+  nodeTypes,
+  edgeTypes,
+  handleNodesChange,
+  handleNodeContextMenu,
+  handlePaneClick,
+  handlePaneContextMenu,
+  locateTargetId,
+  onLocateDone
+}: InnerFlowProps) => {
+  const { fitView } = useReactFlow();
+
+  useEffect(() => {
+    if (locateTargetId) {
+      const timer = setTimeout(() => {
+        fitView({ nodes: [{ id: locateTargetId }], duration: 500, padding: 0.35 });
+        onLocateDone();
+      }, 50);
+      return () => clearTimeout(timer);
+    }
+  }, [locateTargetId, fitView, onLocateDone]);
+
+  return (
+    <ReactFlow
+      nodes={nodes}
+      edges={edges}
+      fitView
+      onNodesChange={handleNodesChange}
+      nodeTypes={nodeTypes}
+      edgeTypes={edgeTypes}
+      defaultEdgeOptions={{
+        type: "noGap",
+        markerEnd: undefined
+      }}
+      snapToGrid
+      snapGrid={[10, 10]}
+      onNodeContextMenu={handleNodeContextMenu}
+      onPaneClick={handlePaneClick}
+      onPaneContextMenu={handlePaneContextMenu}
+    >
+      <Controls />
+    </ReactFlow>
+  );
+};
+
 export const EntityAttributeGenerator = () => {
   const [sqlText, setSqlText] = useState(defaultSql);
   const [nodes, setNodes] = useState<Node<EaNodeData>[]>([]);
   const [edges, setEdges] = useState<Edge[]>([]);
   const [errorMessage, setErrorMessage] = useState("");
+  const [parsedTables, setParsedTables] = useState<ParsedTable[]>([]);
+  const [selectedTable, setSelectedTable] = useState("");
+  const [locateTargetId, setLocateTargetId] = useState<string | null>(null);
 
   const [entityBorderWidth, setEntityBorderWidth] = useState(1);
   const [attributeBorderWidth, setAttributeBorderWidth] = useState(1);
@@ -897,6 +1060,13 @@ export const EntityAttributeGenerator = () => {
 
   const handleGenerate = () => {
     try {
+      const graph = parseMySqlDdlToErGraph(sqlText);
+      const tables: ParsedTable[] = graph.entities.map((entity) => ({
+        id: entity.id,
+        label: normalizeEntityLabel(entity.tableComment?.trim() || entity.tableName)
+      }));
+      setParsedTables(tables);
+      setSelectedTable("");
       const flow = generateFlow(sqlText);
       setNodes(flow.nodes);
       setEdges(flow.edges);
@@ -904,6 +1074,8 @@ export const EntityAttributeGenerator = () => {
     } catch (error) {
       setNodes([]);
       setEdges([]);
+      setParsedTables([]);
+      setSelectedTable("");
       setErrorMessage(error instanceof Error ? error.message : "实体属性图生成失败");
     }
   };
@@ -947,6 +1119,9 @@ export const EntityAttributeGenerator = () => {
     setNodes([]);
     setEdges([]);
     setErrorMessage("");
+    setParsedTables([]);
+    setSelectedTable("");
+    setLocateTargetId(null);
   };
 
   const handleExportPng = useCallback(async () => {
@@ -979,6 +1154,35 @@ export const EntityAttributeGenerator = () => {
           <button type="button" onClick={handleGenerate}>
             生成属性图
           </button>
+          {parsedTables.length > 0 && (
+            <select
+              value={selectedTable}
+              onChange={(e) => {
+                const id = e.target.value;
+                setSelectedTable(id);
+                if (id) {
+                  setLocateTargetId(id);
+                }
+              }}
+              style={{
+                padding: "4px 8px",
+                borderRadius: "6px",
+                border: "1px solid rgba(255,255,255,0.3)",
+                background: "rgba(255,255,255,0.15)",
+                color: "inherit",
+                fontSize: "13px",
+                cursor: "pointer",
+                maxWidth: "200px"
+              }}
+            >
+              <option value="">-- 定位到实体 --</option>
+              {parsedTables.map((table) => (
+                <option key={table.id} value={table.id}>
+                  {table.label}
+                </option>
+              ))}
+            </select>
+          )}
           <button type="button" onClick={handleReset}>
             恢复示例
           </button>
@@ -1192,25 +1396,20 @@ export const EntityAttributeGenerator = () => {
 
         <section className="canvas-panel ea-canvas-panel" id="ea-export-target">
           {hasResult ? (
-            <ReactFlow
-              nodes={nodes}
-              edges={edges}
-              fitView
-              onNodesChange={handleNodesChange}
-              nodeTypes={nodeTypes}
-              edgeTypes={edgeTypes}
-              defaultEdgeOptions={{
-                type: "noGap",
-                markerEnd: undefined
-              }}
-              snapToGrid
-              snapGrid={[10, 10]}
-              onNodeContextMenu={handleNodeContextMenu}
-              onPaneClick={handlePaneClick}
-              onPaneContextMenu={handlePaneContextMenu}
-            >
-              <Controls />
-            </ReactFlow>
+            <ReactFlowProvider>
+              <InnerFlow
+                nodes={nodes}
+                edges={edges}
+                nodeTypes={nodeTypes}
+                edgeTypes={edgeTypes}
+                handleNodesChange={handleNodesChange}
+                handleNodeContextMenu={handleNodeContextMenu}
+                handlePaneClick={handlePaneClick}
+                handlePaneContextMenu={handlePaneContextMenu}
+                locateTargetId={locateTargetId}
+                onLocateDone={() => setLocateTargetId(null)}
+              />
+            </ReactFlowProvider>
           ) : (
             <div className="er-placeholder">
               <p className="placeholder-hint">请先粘贴 MySQL DDL 并点击“生成属性图”。</p>
