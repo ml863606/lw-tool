@@ -34,19 +34,21 @@ export type NodeStyleConfig = {
   functionWidth: number;
   functionGap: number;
   unifiedHeight: boolean;
+  edgeWidth: number;
 };
 
 export const defaultNodeStyle: NodeStyleConfig = {
-  borderColor: "#1f2937",
-  borderWidth: 2,
+  borderColor: "#000000",
+  borderWidth: 1,
   borderRadius: 0,
   backgroundColor: "#ffffff",
   fontSize: 22,
-  fontColor: "#111827",
+  fontColor: "#000000",
   fontFamily: "SimSun",
   functionTextDirection: "top-to-bottom",
   layoutDirection: "TB",
   functionWidth: 64,
-  functionGap: 40,
-  unifiedHeight: true
+  functionGap: 16,
+  unifiedHeight: true,
+  edgeWidth: 1
 };

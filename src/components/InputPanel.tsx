@@ -1,4 +1,4 @@
-import type { ChangeEvent } from "react";
+import { useState, ChangeEvent } from "react";
 import { NodeStyleConfig, defaultNodeStyle } from "../core/types";
 
 type InputPanelProps = {
@@ -27,9 +27,13 @@ export const InputPanel = ({
     });
   };
 
+  const [collapsed, setCollapsed] = useState(false);
+
   return (
-    <section className="input-panel">
-      <h2>结构化输入（JSON）</h2>
+    <>
+      <section className={`input-panel ${collapsed ? "collapsed" : ""}`}>
+        <div className="input-panel-content">
+          <h2>结构化输入（JSON）</h2>
       <textarea
         className="code-input"
         value={value}
@@ -186,6 +190,18 @@ export const InputPanel = ({
               }
             />
           </label>
+          <label>
+            <span>连接线粗细 (px)</span>
+            <input
+              type="number"
+              min={1}
+              max={10}
+              value={nodeStyle.edgeWidth}
+              onChange={(event: ChangeEvent<HTMLInputElement>) =>
+                handleStyleFieldChange("edgeWidth", event.target.value, true)
+              }
+            />
+          </label>
           <label className="checkbox-label">
             <span>统一功能项高度</span>
             <input
@@ -198,6 +214,16 @@ export const InputPanel = ({
           </label>
         </div>
       </div>
-    </section>
-  );
+    </div>
+  </section>
+    <button
+      type="button"
+      className={`collapse-toggle-btn ${collapsed ? "collapsed" : ""}`}
+      onClick={() => setCollapsed(!collapsed)}
+      title={collapsed ? "展开面板" : "收缩面板"}
+    >
+      {collapsed ? "▶" : "◀"}
+    </button>
+  </>
+);
 };

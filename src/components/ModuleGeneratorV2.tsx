@@ -117,13 +117,14 @@ const calcNodeSizeCompact = (
   label: string,
   kind: NodeKind,
   level: number,
-  style: NodeStyleConfig
+  style: NodeStyleConfig,
+  fixedFunctionHeight?: number
 ): { width: number; height: number } => {
   const fontSize = style.fontSize - 4; // Smaller font size for compact mode
   if (kind === "function") {
     // Level 3 is vertical rectangle standing upright, width adapts to fontSize
     const width = fontSize + 12; // Exactly enough room for one column of characters
-    const height = Math.max(100, label.length * (fontSize + 6) + 16);
+    const height = fixedFunctionHeight ?? Math.max(100, label.length * (fontSize + 6) + 16);
     return { width, height };
   }
   if (kind === "module" && level > 0) {
@@ -155,11 +156,28 @@ const treeToGraphCompact = (
     return "function";
   }
 
+  const fontSize = style.fontSize - 4;
+  let fixedFunctionHeight: number | undefined;
+  if (style.unifiedHeight) {
+    let maxHeight = 100;
+    const findMaxHeight = (node: ModuleTreeNode, level: number) => {
+      const kind = inferKind(node, level);
+      if (kind === "function") {
+        maxHeight = Math.max(maxHeight, node.name.length * (fontSize + 6) + 16);
+      }
+      for (const child of node.children ?? []) {
+        findMaxHeight(child, level + 1);
+      }
+    };
+    findMaxHeight(root, 0);
+    fixedFunctionHeight = maxHeight;
+  }
+
   const walk = (node: ModuleTreeNode, level: number, parentId?: string): string => {
     idSeed += 1;
     const id = `n-${idSeed}`;
     const kind = inferKind(node, level);
-    const size = calcNodeSizeCompact(node.name, kind, level, style);
+    const size = calcNodeSizeCompact(node.name, kind, level, style, fixedFunctionHeight);
 
     nodes.push({
       id,
@@ -262,7 +280,11 @@ const buildLayoutCompact = async (
     id: edge.id,
     source: edge.source,
     target: edge.target,
-    type: "step"
+    type: "step",
+    style: {
+      stroke: "#000000",
+      strokeWidth: nodeStyle.edgeWidth ?? 1
+    }
   }));
 
   return { nodes: layoutedNodes, edges: layoutedEdges };

@@ -85,9 +85,10 @@ body,
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: 360px 1fr;
+  grid-template-columns: auto 1fr;
   gap: 12px;
   padding: 12px;
+  position: relative;
 }
 
 .sql-table-workspace {
@@ -102,6 +103,54 @@ body,
   border: 1px solid #d1d5db;
   border-radius: 10px;
   padding: 12px;
+  width: 360px;
+  transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1), padding 0.3s ease, margin 0.3s ease, border-color 0.3s ease;
+  overflow: hidden;
+}
+
+.input-panel.collapsed {
+  width: 0px;
+  padding: 0px;
+  margin: 0px;
+  border-color: transparent;
+}
+
+.input-panel-content {
+  width: 336px;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.collapse-toggle-btn {
+  position: absolute;
+  left: 368px;
+  top: 50%;
+  transform: translateY(-50%) translateX(-50%);
+  width: 16px;
+  height: 60px;
+  background: #ffffff;
+  border: 1px solid #d1d5db;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 100;
+  padding: 0;
+  color: #4b5563;
+  font-size: 10px;
+  transition: left 0.3s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.2s;
+  box-shadow: 1px 2px 4px rgba(0,0,0,0.08);
+}
+
+.collapse-toggle-btn:hover {
+  background: #f3f4f6;
+  color: #111827;
+}
+
+.collapse-toggle-btn.collapsed {
+  left: 12px;
 }
 
 .input-panel h2 {

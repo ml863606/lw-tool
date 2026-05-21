@@ -104,8 +104,8 @@ export const buildLayout = async (
     type: "step",
     animated: false,
     style: {
-      stroke: "#111827",
-      strokeWidth: 2
+      stroke: "#000000",
+      strokeWidth: nodeStyle.edgeWidth ?? 1
     }
   }));
 
