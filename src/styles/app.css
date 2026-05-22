@@ -700,3 +700,15 @@ body,
   height: 100%;
 }
 
+/* ===== ReactFlow 画布背景强制白色 ===== */
+.react-flow,
+.react-flow__renderer,
+.react-flow__pane,
+.react-flow__container,
+.react-flow__viewport {
+  background-color: #ffffff !important;
+}
+
+.react-flow__background {
+  background-color: #ffffff !important;
+}

@@ -142,8 +142,18 @@ const EntityNode = ({ id, data }: NodeProps<EaNodeData>) => {
 
   const commitEdit = (value: string) => {
     const trimmed = value.trim() || data.label;
+    const fontSize = data.fontSize ?? 15;
+    const pX = data.paddingX ?? 10;
+    const pY = data.paddingY ?? 3;
+    const textSize = getTextSize(trimmed, fontSize);
+    const newWidth  = textSize.width  + pX * 2;
+    const newHeight = textSize.height + pY * 2;
     setNodes((nds) =>
-      nds.map((n) => n.id === id ? { ...n, data: { ...n.data, label: trimmed } } : n)
+      nds.map((n) =>
+        n.id === id
+          ? { ...n, data: { ...n.data, label: trimmed }, style: { ...n.style, width: newWidth, height: newHeight } }
+          : n
+      )
     );
     setEditValue(trimmed);
     setIsEditing(false);
@@ -261,8 +271,18 @@ const AttributeNode = ({ id, data }: NodeProps<EaNodeData>) => {
 
   const commitEdit = (value: string) => {
     const trimmed = value.trim() || data.label;
+    const fontSize = data.fontSize ?? 13;
+    const pX = data.paddingX ?? 10;
+    const pY = data.paddingY ?? 3;
+    const textSize = getTextSize(trimmed, fontSize);
+    const newWidth  = textSize.width  + pX * 2;
+    const newHeight = textSize.height + pY * 2;
     setNodes((nds) =>
-      nds.map((n) => n.id === id ? { ...n, data: { ...n.data, label: trimmed } } : n)
+      nds.map((n) =>
+        n.id === id
+          ? { ...n, data: { ...n.data, label: trimmed }, style: { ...n.style, width: newWidth, height: newHeight } }
+          : n
+      )
     );
     setEditValue(trimmed);
     setIsEditing(false);
@@ -454,7 +474,7 @@ const layoutEntityCluster = (
   const overrides = options.layoutOverrides?.[entity.tableName];
   const attributeCount = entity.fields.length;
   const directionsCount = overrides?.directionsCount ?? Math.min(4, Math.max(1, attributeCount));
-  
+
   const maxAttrsPerSide = Math.ceil(attributeCount / directionsCount);
   const recommendedEdgeLength = attributeCount <= 8 ? 20 : Math.max(60, 40 + (maxAttrsPerSide - 1) * 20);
   const edgeLength = overrides?.edgeLength ?? recommendedEdgeLength;
@@ -500,118 +520,118 @@ const layoutEntityCluster = (
   const attributes: LocalAttributeLayout[] =
     options.beautifyLargeAttributeEntities && orderedFields.length > 12
       ? layoutLargeAttributeEntity(
-          entityWidth,
-          entityHeight,
-          orderedFields.map((field) => {
-            const label = field.comment?.trim() || field.name;
-            const attrTextSize = getTextSize(label, attributeFontSize);
-            return {
-              fieldName: field.name,
-              label: label,
-              width: attrTextSize.width + attrPaddingXVal * 2,
-              height: attrTextSize.height + attrPaddingYVal * 2,
-              isKey: field.isPrimaryKey
-            };
-          }),
-          edgeLength
-        )
+        entityWidth,
+        entityHeight,
+        orderedFields.map((field) => {
+          const label = field.comment?.trim() || field.name;
+          const attrTextSize = getTextSize(label, attributeFontSize);
+          return {
+            fieldName: field.name,
+            label: label,
+            width: attrTextSize.width + attrPaddingXVal * 2,
+            height: attrTextSize.height + attrPaddingYVal * 2,
+            isKey: field.isPrimaryKey
+          };
+        }),
+        edgeLength
+      )
       : (() => {
-          const result: LocalAttributeLayout[] = [];
+        const result: LocalAttributeLayout[] = [];
 
-          const topWidths = fieldsByDirection.top.map((item) => item.width);
-          const topTotalWidth = sumWithGap(topWidths, ATTRIBUTE_HORIZONTAL_GAP);
-          let topCursorX = -topTotalWidth / 2;
-          fieldsByDirection.top.forEach((item, index) => {
-            result.push({
-              fieldName: item.fieldName,
-              label: item.label,
+        const topWidths = fieldsByDirection.top.map((item) => item.width);
+        const topTotalWidth = sumWithGap(topWidths, ATTRIBUTE_HORIZONTAL_GAP);
+        let topCursorX = -topTotalWidth / 2;
+        fieldsByDirection.top.forEach((item, index) => {
+          result.push({
+            fieldName: item.fieldName,
+            label: item.label,
+            width: item.width,
+            height: item.height,
+            rect: {
+              x: topCursorX,
+              y: -entityHeight / 2 - edgeLength - item.height,
               width: item.width,
-              height: item.height,
-              rect: {
-                x: topCursorX,
-                y: -entityHeight / 2 - edgeLength - item.height,
-                width: item.width,
-                height: item.height
-              },
-              direction: "top",
-              slotIndex: index,
-              sideCount: fieldsByDirection.top.length,
-              isKey: item.isKey
-            });
-            topCursorX += item.width + ATTRIBUTE_HORIZONTAL_GAP;
+              height: item.height
+            },
+            direction: "top",
+            slotIndex: index,
+            sideCount: fieldsByDirection.top.length,
+            isKey: item.isKey
           });
+          topCursorX += item.width + ATTRIBUTE_HORIZONTAL_GAP;
+        });
 
-          const bottomWidths = fieldsByDirection.bottom.map((item) => item.width);
-          const bottomTotalWidth = sumWithGap(bottomWidths, ATTRIBUTE_HORIZONTAL_GAP);
-          let bottomCursorX = -bottomTotalWidth / 2;
-          fieldsByDirection.bottom.forEach((item, index) => {
-            result.push({
-              fieldName: item.fieldName,
-              label: item.label,
+        const bottomWidths = fieldsByDirection.bottom.map((item) => item.width);
+        const bottomTotalWidth = sumWithGap(bottomWidths, ATTRIBUTE_HORIZONTAL_GAP);
+        let bottomCursorX = -bottomTotalWidth / 2;
+        fieldsByDirection.bottom.forEach((item, index) => {
+          result.push({
+            fieldName: item.fieldName,
+            label: item.label,
+            width: item.width,
+            height: item.height,
+            rect: {
+              x: bottomCursorX,
+              y: entityHeight / 2 + edgeLength,
               width: item.width,
-              height: item.height,
-              rect: {
-                x: bottomCursorX,
-                y: entityHeight / 2 + edgeLength,
-                width: item.width,
-                height: item.height
-              },
-              direction: "bottom",
-              slotIndex: index,
-              sideCount: fieldsByDirection.bottom.length,
-              isKey: item.isKey
-            });
-            bottomCursorX += item.width + ATTRIBUTE_HORIZONTAL_GAP;
+              height: item.height
+            },
+            direction: "bottom",
+            slotIndex: index,
+            sideCount: fieldsByDirection.bottom.length,
+            isKey: item.isKey
           });
+          bottomCursorX += item.width + ATTRIBUTE_HORIZONTAL_GAP;
+        });
 
-          const leftHeights = fieldsByDirection.left.map((item) => item.height);
-          const leftTotalHeight = sumWithGap(leftHeights, ATTRIBUTE_VERTICAL_GAP);
-          let leftCursorY = -leftTotalHeight / 2;
-          fieldsByDirection.left.forEach((item, index) => {
-            result.push({
-              fieldName: item.fieldName,
-              label: item.label,
+        const leftHeights = fieldsByDirection.left.map((item) => item.height);
+        const leftTotalHeight = sumWithGap(leftHeights, ATTRIBUTE_VERTICAL_GAP);
+        let leftCursorY = -leftTotalHeight / 2;
+        fieldsByDirection.left.forEach((item, index) => {
+          result.push({
+            fieldName: item.fieldName,
+            label: item.label,
+            width: item.width,
+            height: item.height,
+            rect: {
+              x: -entityWidth / 2 - edgeLength - item.width,
+              y: leftCursorY,
               width: item.width,
-              height: item.height,
-              rect: {
-                x: -entityWidth / 2 - edgeLength - item.width,
-                y: leftCursorY,
-                width: item.width,
-                height: item.height
-              },
-              direction: "left",
-              slotIndex: index,
-              sideCount: fieldsByDirection.left.length,
-              isKey: item.isKey
-            });
-            leftCursorY += item.height + ATTRIBUTE_VERTICAL_GAP;
+              height: item.height
+            },
+            direction: "left",
+            slotIndex: index,
+            sideCount: fieldsByDirection.left.length,
+            isKey: item.isKey
           });
+          leftCursorY += item.height + ATTRIBUTE_VERTICAL_GAP;
+        });
 
-          const rightHeights = fieldsByDirection.right.map((item) => item.height);
-          const rightTotalHeight = sumWithGap(rightHeights, ATTRIBUTE_VERTICAL_GAP);
-          let rightCursorY = -rightTotalHeight / 2;
-          fieldsByDirection.right.forEach((item, index) => {
-            result.push({
-              fieldName: item.fieldName,
-              label: item.label,
+        const rightHeights = fieldsByDirection.right.map((item) => item.height);
+        const rightTotalHeight = sumWithGap(rightHeights, ATTRIBUTE_VERTICAL_GAP);
+        let rightCursorY = -rightTotalHeight / 2;
+        fieldsByDirection.right.forEach((item, index) => {
+          result.push({
+            fieldName: item.fieldName,
+            label: item.label,
+            width: item.width,
+            height: item.height,
+            rect: {
+              x: entityWidth / 2 + edgeLength,
+              y: rightCursorY,
               width: item.width,
-              height: item.height,
-              rect: {
-                x: entityWidth / 2 + edgeLength,
-                y: rightCursorY,
-                width: item.width,
-                height: item.height
-              },
-              direction: "right",
-              slotIndex: index,
-              sideCount: fieldsByDirection.right.length,
-              isKey: item.isKey
-            });
-            rightCursorY += item.height + ATTRIBUTE_VERTICAL_GAP;
+              height: item.height
+            },
+            direction: "right",
+            slotIndex: index,
+            sideCount: fieldsByDirection.right.length,
+            isKey: item.isKey
           });
+          rightCursorY += item.height + ATTRIBUTE_VERTICAL_GAP;
+        });
 
-          return result;
-        })();
+        return result;
+      })();
 
   const bounds = [entityRect, ...attributes.map((item) => item.rect)].reduce(
     (acc, rect) => ({
@@ -702,24 +722,24 @@ const graphToEntityAttributeFlow = (
     const offsetX = columnOffsets[col];
     const offsetY = rowOffsets[row];
 
-      nodes.push({
-        ...cluster.entity,
-        position: {
-          x: cluster.entity.position.x + offsetX,
-          y: cluster.entity.position.y + offsetY
-        },
-        data: {
-          ...cluster.entity.data,
-          borderWidth: options.entityBorderWidth,
-          fontFamily: options.entityFontFamily,
-          fontSize: options.entityFontSize,
-          paddingX: options.entityPaddingX,
-          paddingY: options.entityPaddingY
-        },
-        style: {
-          ...cluster.entity.style
-        }
-      });
+    nodes.push({
+      ...cluster.entity,
+      position: {
+        x: cluster.entity.position.x + offsetX,
+        y: cluster.entity.position.y + offsetY
+      },
+      data: {
+        ...cluster.entity.data,
+        borderWidth: options.entityBorderWidth,
+        fontFamily: options.entityFontFamily,
+        fontSize: options.entityFontSize,
+        paddingX: options.entityPaddingX,
+        paddingY: options.entityPaddingY
+      },
+      style: {
+        ...cluster.entity.style
+      }
+    });
 
     cluster.attributes.forEach((attribute) => {
       const attrId = `${cluster.entity.id}-attr-${attribute.fieldName}`;
@@ -869,7 +889,7 @@ export const EntityAttributeGenerator = () => {
   const [edgeWidth, setEdgeWidth] = useState(1);
   const [underlinePrimaryKey, setUnderlinePrimaryKey] = useState(false);
   const [layoutOverrides, setLayoutOverrides] = useState<Record<string, EntityLayoutOverride>>({});
-  
+
   type ContextMenuState = {
     visible: boolean;
     x: number;
@@ -877,6 +897,8 @@ export const EntityAttributeGenerator = () => {
     entityId: string;
     tableName: string;
     attributeCount: number;
+    fieldNames: string[];
+    attributes: Array<{ fieldName: string; label: string }>;
   };
   const [contextMenu, setContextMenu] = useState<ContextMenuState>({
     visible: false,
@@ -884,7 +906,9 @@ export const EntityAttributeGenerator = () => {
     y: 0,
     entityId: "",
     tableName: "",
-    attributeCount: 0
+    attributeCount: 0,
+    fieldNames: [],
+    attributes: []
   });
 
   useEffect(() => {
@@ -1035,14 +1059,22 @@ export const EntityAttributeGenerator = () => {
     (event: React.MouseEvent, node: Node) => {
       if (node.type === "eaEntity") {
         event.preventDefault();
-        const attrCount = nodes.filter((n) => n.id.startsWith(`${node.id}-attr-`)).length;
+        const attrPrefix = `${node.id}-attr-`;
+        const attrNodes = nodes.filter((n) => n.id.startsWith(attrPrefix));
+        const fieldNames = attrNodes.map((n) => n.id.slice(attrPrefix.length));
+        const attributes = attrNodes.map((n) => ({
+          fieldName: n.id.slice(attrPrefix.length),
+          label: n.data.label as string
+        }));
         setContextMenu({
           visible: true,
           x: event.clientX,
           y: event.clientY,
           entityId: node.id,
           tableName: node.data.label || node.id,
-          attributeCount: attrCount
+          attributeCount: attrNodes.length,
+          fieldNames,
+          attributes
         });
       }
     },
@@ -1058,16 +1090,16 @@ export const EntityAttributeGenerator = () => {
     setContextMenu((prev) => ({ ...prev, visible: false }));
   }, []);
 
-  const handleGenerate = () => {
+  const runGenerate = useCallback((sql: string) => {
     try {
-      const graph = parseMySqlDdlToErGraph(sqlText);
+      const graph = parseMySqlDdlToErGraph(sql);
       const tables: ParsedTable[] = graph.entities.map((entity) => ({
         id: entity.id,
         label: normalizeEntityLabel(entity.tableComment?.trim() || entity.tableName)
       }));
       setParsedTables(tables);
       setSelectedTable("");
-      const flow = generateFlow(sqlText);
+      const flow = generateFlow(sql);
       setNodes(flow.nodes);
       setEdges(flow.edges);
       setErrorMessage("");
@@ -1078,6 +1110,10 @@ export const EntityAttributeGenerator = () => {
       setSelectedTable("");
       setErrorMessage(error instanceof Error ? error.message : "实体属性图生成失败");
     }
+  }, [generateFlow]);
+
+  const handleGenerate = () => {
+    runGenerate(sqlText);
   };
 
   const handleBeautify = () => {
@@ -1205,6 +1241,12 @@ export const EntityAttributeGenerator = () => {
             className="code-input sql-input"
             value={sqlText}
             onChange={(event) => setSqlText(event.target.value)}
+            onPaste={(event) => {
+              const pasted = event.clipboardData.getData("text");
+              if (!pasted.trim()) return;
+              // 等 React 更新 value 后再生成
+              setTimeout(() => runGenerate(pasted), 0);
+            }}
             spellCheck={false}
           />
           <p className="usecase-tip">当前生成实体-属性图：实体为矩形，属性为自适应椭圆。</p>
@@ -1440,7 +1482,7 @@ export const EntityAttributeGenerator = () => {
           <div style={{ fontWeight: "bold", borderBottom: "1px solid #f3f4f6", paddingBottom: "6px", marginBottom: "4px" }}>
             实体 【{contextMenu.tableName}】 排版配置
           </div>
-          
+
           <button
             onClick={() => {
               const count = contextMenu.attributeCount;
@@ -1470,6 +1512,38 @@ export const EntityAttributeGenerator = () => {
             }}
           >
             一键自动排版 (推荐配置)
+          </button>
+
+          <button
+            onClick={() => {
+              const attrList = contextMenu.attributes
+                .map((a) => `${a.label}(${a.fieldName})`)
+                .join('、');
+              const text = `${contextMenu.tableName}实体包含${attrList}，如下图x-x所示。`;
+              void navigator.clipboard.writeText(text).then(() => {
+                alert(`已复制到剪贴板：\n\n${text}`);
+              }).catch(() => {
+                const ta = document.createElement('textarea');
+                ta.value = text;
+                document.body.appendChild(ta);
+                ta.select();
+                document.execCommand('copy');
+                document.body.removeChild(ta);
+                alert(`已复制到剪贴板：\n\n${text}`);
+              });
+            }}
+            style={{
+              backgroundColor: "#10b981",
+              color: "#ffffff",
+              border: "none",
+              padding: "6px 12px",
+              borderRadius: "4px",
+              cursor: "pointer",
+              fontWeight: "500",
+              textAlign: "center"
+            }}
+          >
+            📋 复制内容
           </button>
 
           <label style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
@@ -1506,16 +1580,16 @@ export const EntityAttributeGenerator = () => {
                 {contextMenu.attributeCount <= 8
                   ? 20
                   : Math.max(
-                      60,
-                      40 +
-                        (Math.ceil(
-                          contextMenu.attributeCount /
-                            (layoutOverrides[contextMenu.entityId]?.directionsCount ??
-                              (contextMenu.attributeCount <= 2 ? 2 : contextMenu.attributeCount <= 5 ? 3 : 4))
-                        ) -
-                          1) *
-                          20
-                    )}
+                    60,
+                    40 +
+                    (Math.ceil(
+                      contextMenu.attributeCount /
+                      (layoutOverrides[contextMenu.entityId]?.directionsCount ??
+                        (contextMenu.attributeCount <= 2 ? 2 : contextMenu.attributeCount <= 5 ? 3 : 4))
+                    ) -
+                      1) *
+                    20
+                  )}
                 px)
               </span>
             </span>
@@ -1528,16 +1602,16 @@ export const EntityAttributeGenerator = () => {
                 (contextMenu.attributeCount <= 8
                   ? 20
                   : Math.max(
-                      60,
-                      40 +
-                        (Math.ceil(
-                          contextMenu.attributeCount /
-                            (layoutOverrides[contextMenu.entityId]?.directionsCount ??
-                              (contextMenu.attributeCount <= 2 ? 2 : contextMenu.attributeCount <= 5 ? 3 : 4))
-                        ) -
-                          1) *
-                          20
-                    ))
+                    60,
+                    40 +
+                    (Math.ceil(
+                      contextMenu.attributeCount /
+                      (layoutOverrides[contextMenu.entityId]?.directionsCount ??
+                        (contextMenu.attributeCount <= 2 ? 2 : contextMenu.attributeCount <= 5 ? 3 : 4))
+                    ) -
+                      1) *
+                    20
+                  ))
               }
               onChange={(e) => {
                 const val = Math.max(0, Number(e.target.value));
