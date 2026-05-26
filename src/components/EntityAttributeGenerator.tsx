@@ -730,7 +730,7 @@ const getHandleSlotIndex = (index: number, count: number): number => {
   }
 
   const raw = Math.round((((index + 1) * (SIDE_HANDLE_COUNT + 1)) / (count + 1)) - 1);
-  return Math.max(0, Math.min(SIDE_HANDLE_COUNT - 1, raw));
+  return Math.max(2, Math.min(SIDE_HANDLE_COUNT - 3, raw));
 };
 
 const hasLargeAttributeEntity = (graph: ErGraph): boolean => graph.entities.some((entity) => entity.fields.length > 12);
@@ -764,24 +764,24 @@ const getHandleForAngle = (
     if (cos >= 0) {
       const y = (w / 2) * tan;
       const f = (y + h / 2) / h;
-      const slotIndex = Math.max(0, Math.min(sideHandleCount - 1, Math.round(f * (sideHandleCount + 1)) - 1));
+      const slotIndex = Math.max(2, Math.min(sideHandleCount - 3, Math.round(f * (sideHandleCount + 1)) - 1));
       return { direction: "right", slotIndex };
     } else {
       const y = -(w / 2) * tan;
       const f = (y + h / 2) / h;
-      const slotIndex = Math.max(0, Math.min(sideHandleCount - 1, Math.round(f * (sideHandleCount + 1)) - 1));
+      const slotIndex = Math.max(2, Math.min(sideHandleCount - 3, Math.round(f * (sideHandleCount + 1)) - 1));
       return { direction: "left", slotIndex };
     }
   } else {
     if (sin >= 0) {
       const x = (h / 2) / tan;
       const f = (x + w / 2) / w;
-      const slotIndex = Math.max(0, Math.min(sideHandleCount - 1, Math.round(f * (sideHandleCount + 1)) - 1));
+      const slotIndex = Math.max(2, Math.min(sideHandleCount - 3, Math.round(f * (sideHandleCount + 1)) - 1));
       return { direction: "bottom", slotIndex };
     } else {
       const x = -(h / 2) / tan;
       const f = (x + w / 2) / w;
-      const slotIndex = Math.max(0, Math.min(sideHandleCount - 1, Math.round(f * (sideHandleCount + 1)) - 1));
+      const slotIndex = Math.max(2, Math.min(sideHandleCount - 3, Math.round(f * (sideHandleCount + 1)) - 1));
       return { direction: "top", slotIndex };
     }
   }
@@ -969,19 +969,33 @@ const layoutEntityCluster = (
               return attrTextSize.height + attrPaddingYVal * 2;
             });
 
-            const averageAttrWidth = attrWidths.reduce((a, b) => a + b, 0) / attributeCount;
-            const averageAttrHeight = attrHeights.reduce((a, b) => a + b, 0) / attributeCount;
-
             const gap = options.attributeGap ?? 3;
-            const minRx = (attributeCount * (averageAttrWidth + gap)) / (2 * Math.PI);
-            const minRy = (attributeCount * (averageAttrHeight + gap)) / (2 * Math.PI);
 
-            // Tight gap of 25px between the entity and attribute borders
-            const baseRx = entityWidth / 2 + 25 + averageAttrWidth / 2;
-            const baseRy = entityHeight / 2 + 25 + averageAttrHeight / 2;
+            // Calculate a safe radius using the mathematical no-overlap formula
+            const k = 1.5; // Aspect ratio of the layout ellipse
+            let R_no_overlap = 0;
+            for (let i = 0; i < attributeCount; i++) {
+              const next = (i + 1) % attributeCount;
+              const angle1 = -Math.PI / 2 + (2 * Math.PI * i) / attributeCount;
+              const angle2 = -Math.PI / 2 + (2 * Math.PI * next) / attributeCount;
 
-            const Rx = Math.max(baseRx, minRx);
-            const Ry = Math.max(baseRy, minRy);
+              const dcos = Math.abs(Math.cos(angle1) - Math.cos(angle2));
+              const dsin = Math.abs(Math.sin(angle1) - Math.sin(angle2));
+
+              const rWidth = dcos < 1e-5 ? Number.POSITIVE_INFINITY : (gap + (attrWidths[i] + attrWidths[next]) / 2) / (k * dcos);
+              const rHeight = dsin < 1e-5 ? Number.POSITIVE_INFINITY : (gap + (attrHeights[i] + attrHeights[next]) / 2) / dsin;
+
+              const rPair = Math.min(rWidth, rHeight);
+              if (rPair > R_no_overlap) {
+                R_no_overlap = rPair;
+              }
+            }
+
+            const baseRx = entityWidth / 2 + 25 + Math.max(...attrWidths) / 2;
+            const baseRy = entityHeight / 2 + 25 + Math.max(...attrHeights) / 2;
+
+            const Ry = Math.max(baseRy, R_no_overlap);
+            const Rx = Math.max(baseRx, Ry * k);
 
             const result: LocalAttributeLayout[] = orderedFields.map((field, i) => {
               const label = field.comment?.trim() || field.name;
@@ -1229,19 +1243,33 @@ const layoutSingleClusterInPlace = (
       const attrWidths = orderedAttrs.map((n) => Number(n.style?.width) || 80);
       const attrHeights = orderedAttrs.map((n) => Number(n.style?.height) || 30);
 
-      const averageAttrWidth = attrWidths.reduce((a, b) => a + b, 0) / attributeCount;
-      const averageAttrHeight = attrHeights.reduce((a, b) => a + b, 0) / attributeCount;
-
       const gap = options.attributeGap ?? 3;
-      const minRx = (attributeCount * (averageAttrWidth + gap)) / (2 * Math.PI);
-      const minRy = (attributeCount * (averageAttrHeight + gap)) / (2 * Math.PI);
 
-      // Tight gap of 25px between the entity and attribute borders
-      const baseRx = entityWidth / 2 + 25 + averageAttrWidth / 2;
-      const baseRy = entityHeight / 2 + 25 + averageAttrHeight / 2;
+      // Calculate a safe radius using the mathematical no-overlap formula
+      const k = 1.5; // Aspect ratio of the layout ellipse
+      let R_no_overlap = 0;
+      for (let i = 0; i < attributeCount; i++) {
+        const next = (i + 1) % attributeCount;
+        const angle1 = -Math.PI / 2 + (2 * Math.PI * i) / attributeCount;
+        const angle2 = -Math.PI / 2 + (2 * Math.PI * next) / attributeCount;
 
-      const Rx = Math.max(baseRx, minRx);
-      const Ry = Math.max(baseRy, minRy);
+        const dcos = Math.abs(Math.cos(angle1) - Math.cos(angle2));
+        const dsin = Math.abs(Math.sin(angle1) - Math.sin(angle2));
+
+        const rWidth = dcos < 1e-5 ? Number.POSITIVE_INFINITY : (gap + (attrWidths[i] + attrWidths[next]) / 2) / (k * dcos);
+        const rHeight = dsin < 1e-5 ? Number.POSITIVE_INFINITY : (gap + (attrHeights[i] + attrHeights[next]) / 2) / dsin;
+
+        const rPair = Math.min(rWidth, rHeight);
+        if (rPair > R_no_overlap) {
+          R_no_overlap = rPair;
+        }
+      }
+
+      const baseRx = entityWidth / 2 + 25 + Math.max(...attrWidths) / 2;
+      const baseRy = entityHeight / 2 + 25 + Math.max(...attrHeights) / 2;
+
+      const Ry = Math.max(baseRy, R_no_overlap);
+      const Rx = Math.max(baseRx, Ry * k);
 
       const result = orderedAttrs.map((attrNode, i) => {
         const w = attrWidths[i];
@@ -1572,6 +1600,18 @@ const InnerFlow = ({
   const updateNodeInternals = useUpdateNodeInternals();
   const [isSelectionMode, setIsSelectionMode] = useState(false);
 
+  const entityNodeIds = useMemo(() => {
+    return nodes.filter(n => n.type === 'eaEntity').map(n => n.id).join(',');
+  }, [nodes]);
+
+  useEffect(() => {
+    if (entityNodeIds) {
+      entityNodeIds.split(',').forEach(id => {
+        updateNodeInternals(id);
+      });
+    }
+  }, [entityNodeIds, updateNodeInternals]);
+
   useEffect(() => {
     if (locateTargetId) {
       const timer = setTimeout(() => {
@@ -1735,6 +1775,20 @@ export const EntityAttributeGenerator = () => {
     fieldNames: [],
     attributes: []
   });
+
+  const handleStyles = useMemo(() => {
+    let css = "";
+    for (let i = 0; i < SIDE_HANDLE_COUNT; i++) {
+      const pct = ((i + 1) * 100) / (SIDE_HANDLE_COUNT + 1);
+      css += `
+        div[data-handleid="left-${i}"].react-flow__handle { top: ${pct}% !important; }
+        div[data-handleid="right-${i}"].react-flow__handle { top: ${pct}% !important; }
+        div[data-handleid="top-${i}"].react-flow__handle { left: ${pct}% !important; }
+        div[data-handleid="bottom-${i}"].react-flow__handle { left: ${pct}% !important; }
+      `;
+    }
+    return css;
+  }, []);
 
   useEffect(() => {
     setNodes((prevNodes) =>
@@ -2161,6 +2215,7 @@ export const EntityAttributeGenerator = () => {
 
   return (
     <>
+      <style dangerouslySetInnerHTML={{ __html: handleStyles }} />
       <header className="toolbar">
         <div className="brand">实体属性图生成器</div>
         <div className="toolbar-actions">
