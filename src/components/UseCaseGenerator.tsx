@@ -146,7 +146,7 @@ const ActorNode = ({ data }: NodeProps<{ label: string; iconStyle?: "drawio" | "
         style={{
           marginTop: "4px",
           fontFamily: data?.fontFamily ?? "SimSun",
-          fontSize: data?.fontSize ? `${data.fontSize}px` : "12px",
+          fontSize: data?.fontSize ? `${data.fontSize}px` : "16px",
           whiteSpace: "nowrap"
         }}
       >
@@ -311,7 +311,7 @@ const buildUseCaseGraph = (
         textAlign: "center",
         padding: "6px 14px",
         boxSizing: "border-box",
-        fontSize: fontSize + 6,
+        fontSize: fontSize,
         fontFamily: fontFamily,
         whiteSpace: "nowrap"
       }
@@ -363,7 +363,7 @@ const buildUseCaseGraph = (
           textAlign: "center",
           padding: "6px 14px",
           boxSizing: "border-box",
-          fontSize: fontSize + 4,
+          fontSize: fontSize,
           fontFamily: fontFamily,
           whiteSpace: "nowrap"
         }
@@ -462,7 +462,7 @@ export const UseCaseGenerator = () => {
   const [unifiedFunctionWidth, setUnifiedFunctionWidth] = useState(true);
   const [actorIconStyle, setActorIconStyle] = useState<"drawio" | "visio">("drawio");
   const [fontFamily, setFontFamily] = useState("SimSun");
-  const [fontSize, setFontSize] = useState(12);
+  const [fontSize, setFontSize] = useState(16);
   const [actorHandleOffset, setActorHandleOffset] = useState(40);
   const nodeTypes = { actor: ActorNode };
 
@@ -523,7 +523,7 @@ export const UseCaseGenerator = () => {
     setUnifiedFunctionWidth(true);
     setActorIconStyle("drawio");
     setFontFamily("SimSun");
-    setFontSize(12);
+    setFontSize(16);
     setActorHandleOffset(40);
     setErrorMessage("");
   };
@@ -694,14 +694,18 @@ export const UseCaseGenerator = () => {
             </label>
             <label style={{ display: "grid", gridTemplateColumns: "100px 1fr 30px", alignItems: "center", gap: "8px", fontSize: "12px" }}>
               <span>字体大小</span>
-              <input
-                type="number"
-                list="uc-font-size-presets"
+              <select
                 value={fontSize}
-                onChange={(event) => setFontSize(event.target.value === "" ? 0 : Number(event.target.value))}
-                style={{ width: "100%", padding: "4px 8px", borderRadius: "4px", border: "1px solid #d1d5db", boxSizing: "border-box" }}
-              />
-              <span style={{ color: "#4b5563" }}>px</span>
+                onChange={(event) => setFontSize(Number(event.target.value))}
+                style={{ width: "100%", padding: "4px 8px", borderRadius: "4px", border: "1px solid #d1d5db", minHeight: "30px", boxSizing: "border-box" }}
+              >
+                <option value={20}>小三 (20px)</option>
+                <option value={18}>四号 (18px)</option>
+                <option value={16}>小四 (16px)</option>
+                <option value={14}>五号 (14px)</option>
+                <option value={12}>小五 (12px)</option>
+              </select>
+              <span />
             </label>
             <label style={{ display: "grid", gridTemplateColumns: "100px 1fr 30px", alignItems: "center", gap: "8px", fontSize: "12px" }}>
               <span>功能点上限宽</span>
@@ -763,13 +767,7 @@ export const UseCaseGenerator = () => {
             <option value="50" />
             <option value="60" />
           </datalist>
-          <datalist id="uc-font-size-presets">
-            <option value="10" />
-            <option value="12" />
-            <option value="14" />
-            <option value="16" />
-            <option value="18" />
-          </datalist>
+
           <datalist id="uc-func-width-presets">
             <option value="80" />
             <option value="100" />

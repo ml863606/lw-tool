@@ -1,0 +1,53 @@
+sequenceDiagram
+    participant User as 用户
+    participant Frontend as 首页
+    participant RecService as 推荐服务
+    participant Tongyi as 通义千问
+
+    User->>Frontend: 进入首页并输入偏好
+    Frontend->>RecService: 请求推荐(userId, 偏好)
+    RecService->>RecService: 聚合热门/购买/浏览候选集并去重
+    RecService->>Tongyi: 调用AI匹配(候选集, 偏好)
+    alt 推荐成功
+        Tongyi-->>RecService: 返回匹配菜品
+        RecService-->>Frontend: 个性化推荐
+    else 推荐失败
+        RecService-->>Frontend: 降级为热门推荐
+    end
+    Frontend-->>User: 展示菜品列表
+
+
+
+###########
+sequenceDiagram
+    participant User as 用户
+    participant UI as 客服页面
+    participant Server as 客服系统
+    participant Admin as 管理员
+
+    User->>UI: 输入咨询内容
+    UI->>Server: 发送消息(用户,内容)
+    Server->>Server: 校验身份，检查WebSocket
+    Server->>Admin: 推送用户消息
+    Admin-->>Server: 回复内容
+    Server->>Server: 保存聊天记录至Redis
+    Server-->>UI: 推送回复消息
+    UI-->>User: 展示回复
+
+
+
+#######
+sequenceDiagram
+    participant User as 用户
+    participant UI as 支付界面
+    participant Order as 订单服务
+
+    User->>UI: 确认订单（选择堂食/外卖，输入支付信息）
+    UI->>Order: 生成预付订单
+    Order->>Order: 校验库存、地址及身份，生成预付单（取餐码/地址）并计算费用
+    Order-->>UI: 返回预付订单（费用、取餐码/地址）
+    UI-->>User: 展示订单详情
+    User->>UI: 确认支付
+    UI->>Order: 执行支付
+    Order-->>UI: 支付成功
+    UI-->>User: 完成
