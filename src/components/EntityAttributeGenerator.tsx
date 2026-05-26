@@ -14,7 +14,8 @@ import {
   ReactFlowProvider,
   applyNodeChanges,
   getStraightPath,
-  useReactFlow
+  useReactFlow,
+  useUpdateNodeInternals
 } from "reactflow";
 import { parseMySqlDdlToErGraph } from "../core/er/ddlParser";
 import { ErGraph } from "../types/er";
@@ -29,6 +30,7 @@ type EaNodeData = {
   fontSize?: number;
   paddingX?: number;
   paddingY?: number;
+  onChangeLabel?: (newLabel: string) => void;
 };
 
 const getTextSize = (text: string, fontSize: number): { width: number; height: number } => {
@@ -53,7 +55,7 @@ const normalizeEntityLabel = (rawLabel: string): string => {
   return normalized || trimmed;
 };
 
-const snap = (value: number): number => Math.round(value);
+const snap = (value: number): number => Math.round(value / 10) * 10;
 
 type Rect = {
   x: number;
@@ -148,13 +150,17 @@ const EntityNode = ({ id, data }: NodeProps<EaNodeData>) => {
     const textSize = getTextSize(trimmed, fontSize);
     const newWidth  = textSize.width  + pX * 2;
     const newHeight = textSize.height + pY * 2;
-    setNodes((nds) =>
-      nds.map((n) =>
-        n.id === id
-          ? { ...n, data: { ...n.data, label: trimmed }, style: { ...n.style, width: newWidth, height: newHeight } }
-          : n
-      )
-    );
+    if (data.onChangeLabel) {
+      data.onChangeLabel(trimmed);
+    } else {
+      setNodes((nds) =>
+        nds.map((n) =>
+          n.id === id
+            ? { ...n, data: { ...n.data, label: trimmed }, style: { ...n.style, width: newWidth, height: newHeight } }
+            : n
+        )
+      );
+    }
     setEditValue(trimmed);
     setIsEditing(false);
   };
@@ -216,19 +222,43 @@ const EntityNode = ({ id, data }: NodeProps<EaNodeData>) => {
       ))}
       {isEditing ? (
         <input
+          className="nodrag nopan"
           ref={inputRef}
           value={editValue}
-          onChange={(e) => setEditValue(e.target.value)}
+          onChange={(e) => {
+            const val = e.target.value;
+            setEditValue(val);
+            const tempVal = val || " ";
+            const fontSize = data.fontSize ?? 15;
+            const pX = data.paddingX ?? 10;
+            const pY = data.paddingY ?? 3;
+            const textSize = getTextSize(tempVal, fontSize);
+            const newWidth  = textSize.width  + pX * 2;
+            const newHeight = textSize.height + pY * 2;
+            if (data.onChangeLabel) {
+              data.onChangeLabel(tempVal);
+            } else {
+              setNodes((nds) =>
+                nds.map((n) =>
+                  n.id === id
+                    ? { ...n, data: { ...n.data, label: tempVal }, style: { ...n.style, width: newWidth, height: newHeight } }
+                    : n
+                )
+              );
+            }
+          }}
           onBlur={(e) => commitEdit(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Enter") commitEdit(editValue);
             if (e.key === "Escape") setIsEditing(false);
           }}
+          onMouseDown={(e) => e.stopPropagation()}
+          onPointerDown={(e) => e.stopPropagation()}
           style={{
             fontFamily: "inherit",
             fontSize: "inherit",
             border: "none",
-            outline: "1px solid #3b82f6",
+            outline: "none",
             background: "transparent",
             textAlign: "center",
             width: "100%",
@@ -277,13 +307,17 @@ const AttributeNode = ({ id, data }: NodeProps<EaNodeData>) => {
     const textSize = getTextSize(trimmed, fontSize);
     const newWidth  = textSize.width  + pX * 2;
     const newHeight = textSize.height + pY * 2;
-    setNodes((nds) =>
-      nds.map((n) =>
-        n.id === id
-          ? { ...n, data: { ...n.data, label: trimmed }, style: { ...n.style, width: newWidth, height: newHeight } }
-          : n
-      )
-    );
+    if (data.onChangeLabel) {
+      data.onChangeLabel(trimmed);
+    } else {
+      setNodes((nds) =>
+        nds.map((n) =>
+          n.id === id
+            ? { ...n, data: { ...n.data, label: trimmed }, style: { ...n.style, width: newWidth, height: newHeight } }
+            : n
+        )
+      );
+    }
     setEditValue(trimmed);
     setIsEditing(false);
   };
@@ -313,19 +347,43 @@ const AttributeNode = ({ id, data }: NodeProps<EaNodeData>) => {
       <Handle id="bottom" type="target" position={Position.Bottom} />
       {isEditing ? (
         <input
+          className="nodrag nopan"
           ref={inputRef}
           value={editValue}
-          onChange={(e) => setEditValue(e.target.value)}
+          onChange={(e) => {
+            const val = e.target.value;
+            setEditValue(val);
+            const tempVal = val || " ";
+            const fontSize = data.fontSize ?? 13;
+            const pX = data.paddingX ?? 10;
+            const pY = data.paddingY ?? 3;
+            const textSize = getTextSize(tempVal, fontSize);
+            const newWidth  = textSize.width  + pX * 2;
+            const newHeight = textSize.height + pY * 2;
+            if (data.onChangeLabel) {
+              data.onChangeLabel(tempVal);
+            } else {
+              setNodes((nds) =>
+                nds.map((n) =>
+                  n.id === id
+                    ? { ...n, data: { ...n.data, label: tempVal }, style: { ...n.style, width: newWidth, height: newHeight } }
+                    : n
+                )
+              );
+            }
+          }}
           onBlur={(e) => commitEdit(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Enter") commitEdit(editValue);
             if (e.key === "Escape") setIsEditing(false);
           }}
+          onMouseDown={(e) => e.stopPropagation()}
+          onPointerDown={(e) => e.stopPropagation()}
           style={{
             fontFamily: "inherit",
             fontSize: "inherit",
             border: "none",
-            outline: "1px solid #3b82f6",
+            outline: "none",
             background: "transparent",
             textAlign: "center",
             width: "100%",
@@ -683,6 +741,202 @@ const layoutEntityCluster = (
   };
 };
 
+const layoutSingleClusterInPlace = (
+  entityNode: Node<EaNodeData>,
+  attrNodes: Node<EaNodeData>[],
+  options: EaGenerateOptions
+): {
+  entityNode: Node<EaNodeData>;
+  attrNodes: Node<EaNodeData>[];
+  edgeUpdates: Record<string, { sourceHandle: string; targetHandle: string }>;
+} => {
+  const entityWidth = Number(entityNode.style?.width) || 120;
+  const entityHeight = Number(entityNode.style?.height) || 40;
+
+
+  const overrides = options.layoutOverrides?.[entityNode.id];
+  const attributeCount = attrNodes.length;
+  const directionsCount = overrides?.directionsCount ?? Math.min(4, Math.max(1, attributeCount));
+
+  const maxAttrsPerSide = Math.ceil(attributeCount / directionsCount);
+  const recommendedEdgeLength = attributeCount <= 8 ? 20 : Math.max(60, 40 + (maxAttrsPerSide - 1) * 20);
+  const edgeLength = overrides?.edgeLength ?? recommendedEdgeLength;
+
+  let cycle: Direction[];
+  if (directionsCount === 1) {
+    cycle = ["right"];
+  } else if (directionsCount === 2) {
+    cycle = ["left", "right"];
+  } else if (directionsCount === 3) {
+    cycle = ["left", "top", "right"];
+  } else {
+    cycle = ["top", "right", "bottom", "left"];
+  }
+
+  const fieldsByDirection: Record<Direction, Array<{ id: string; label: string; width: number; height: number; isKey: boolean }>> = {
+    top: [],
+    right: [],
+    bottom: [],
+    left: []
+  };
+
+  const orderedAttrs = [
+    ...attrNodes.filter((n) => n.data.isKey),
+    ...attrNodes.filter((n) => !n.data.isKey)
+  ];
+
+  orderedAttrs.forEach((attrNode, index) => {
+    const direction = cycle[index % cycle.length];
+    fieldsByDirection[direction].push({
+      id: attrNode.id,
+      label: attrNode.data.label,
+      width: Number(attrNode.style?.width) || 80,
+      height: Number(attrNode.style?.height) || 30,
+      isKey: attrNode.data.isKey || false
+    });
+  });
+
+  const attributes: Array<{ id: string; label: string; width: number; height: number; rect: Rect; direction: Direction; slotIndex: number; sideCount: number; isKey: boolean }> = (() => {
+    const result: any[] = [];
+
+    const topWidths = fieldsByDirection.top.map((item) => item.width);
+    const topTotalWidth = sumWithGap(topWidths, ATTRIBUTE_HORIZONTAL_GAP);
+    let topCursorX = -topTotalWidth / 2;
+    fieldsByDirection.top.forEach((item, index) => {
+      result.push({
+        ...item,
+        rect: {
+          x: topCursorX,
+          y: -entityHeight / 2 - edgeLength - item.height,
+          width: item.width,
+          height: item.height
+        },
+        direction: "top",
+        slotIndex: index,
+        sideCount: fieldsByDirection.top.length
+      });
+      topCursorX += item.width + ATTRIBUTE_HORIZONTAL_GAP;
+    });
+
+    const bottomWidths = fieldsByDirection.bottom.map((item) => item.width);
+    const bottomTotalWidth = sumWithGap(bottomWidths, ATTRIBUTE_HORIZONTAL_GAP);
+    let bottomCursorX = -bottomTotalWidth / 2;
+    fieldsByDirection.bottom.forEach((item, index) => {
+      result.push({
+        ...item,
+        rect: {
+          x: bottomCursorX,
+          y: entityHeight / 2 + edgeLength,
+          width: item.width,
+          height: item.height
+        },
+        direction: "bottom",
+        slotIndex: index,
+        sideCount: fieldsByDirection.bottom.length
+      });
+      bottomCursorX += item.width + ATTRIBUTE_HORIZONTAL_GAP;
+    });
+
+    const leftHeights = fieldsByDirection.left.map((item) => item.height);
+    const leftTotalHeight = sumWithGap(leftHeights, ATTRIBUTE_VERTICAL_GAP);
+    let leftCursorY = -leftTotalHeight / 2;
+    fieldsByDirection.left.forEach((item, index) => {
+      result.push({
+        ...item,
+        rect: {
+          x: -entityWidth / 2 - edgeLength - item.width,
+          y: leftCursorY,
+          width: item.width,
+          height: item.height
+        },
+        direction: "left",
+        slotIndex: index,
+        sideCount: fieldsByDirection.left.length
+      });
+      leftCursorY += item.height + ATTRIBUTE_VERTICAL_GAP;
+    });
+
+    const rightHeights = fieldsByDirection.right.map((item) => item.height);
+    const rightTotalHeight = sumWithGap(rightHeights, ATTRIBUTE_VERTICAL_GAP);
+    let rightCursorY = -rightTotalHeight / 2;
+    fieldsByDirection.right.forEach((item, index) => {
+      result.push({
+        ...item,
+        rect: {
+          x: entityWidth / 2 + edgeLength,
+          y: rightCursorY,
+          width: item.width,
+          height: item.height
+        },
+        direction: "right",
+        slotIndex: index,
+        sideCount: fieldsByDirection.right.length
+      });
+      rightCursorY += item.height + ATTRIBUTE_VERTICAL_GAP;
+    });
+
+    return result;
+  })();
+
+  const currentEntityX = entityNode.position.x;
+  const currentEntityY = entityNode.position.y;
+
+  const updatedEntityNode = {
+    ...entityNode,
+    position: {
+      x: snap(currentEntityX),
+      y: snap(currentEntityY)
+    }
+  };
+
+  const edgeUpdates: Record<string, { sourceHandle: string; targetHandle: string }> = {};
+
+  const updatedAttrNodes = attrNodes.map((attrNode) => {
+    const layoutAttr = attributes.find((a) => a.id === attrNode.id);
+    if (!layoutAttr) return attrNode;
+
+    const targetHandle =
+      layoutAttr.direction === "top"
+        ? "bottom"
+        : layoutAttr.direction === "right"
+          ? "left"
+          : layoutAttr.direction === "bottom"
+            ? "top"
+            : "right";
+
+    const sourcePosition =
+      layoutAttr.direction === "top"
+        ? Position.Top
+        : layoutAttr.direction === "right"
+          ? Position.Right
+          : layoutAttr.direction === "bottom"
+            ? Position.Bottom
+            : Position.Left;
+
+    const edgeId = `${entityNode.id}-${attrNode.id}`;
+    edgeUpdates[edgeId] = {
+      sourceHandle: `${sourcePosition.toLowerCase()}-${getHandleSlotIndex(layoutAttr.slotIndex, layoutAttr.sideCount)}`,
+      targetHandle
+    };
+
+    return {
+      ...attrNode,
+      position: {
+        x: snap(currentEntityX + layoutAttr.rect.x),
+        y: snap(currentEntityY + layoutAttr.rect.y)
+      },
+      sourcePosition: targetHandle === "top" ? Position.Top : targetHandle === "right" ? Position.Right : targetHandle === "bottom" ? Position.Bottom : Position.Left,
+      targetPosition: targetHandle === "top" ? Position.Top : targetHandle === "right" ? Position.Right : targetHandle === "bottom" ? Position.Bottom : Position.Left
+    };
+  });
+
+  return {
+    entityNode: updatedEntityNode,
+    attrNodes: updatedAttrNodes,
+    edgeUpdates
+  };
+};
+
 const graphToEntityAttributeFlow = (
   graph: ErGraph,
   options: EaGenerateOptions = DEFAULT_GENERATE_OPTIONS
@@ -818,6 +1072,7 @@ type InnerFlowProps = {
   handlePaneContextMenu: (event: React.MouseEvent) => void;
   locateTargetId: string | null;
   onLocateDone: () => void;
+  setNodes: React.Dispatch<React.SetStateAction<Node<EaNodeData>[]>>;
 };
 
 const InnerFlow = ({
@@ -830,9 +1085,12 @@ const InnerFlow = ({
   handlePaneClick,
   handlePaneContextMenu,
   locateTargetId,
-  onLocateDone
+  onLocateDone,
+  setNodes
 }: InnerFlowProps) => {
   const { fitView } = useReactFlow();
+  const updateNodeInternals = useUpdateNodeInternals();
+  const [isSelectionMode, setIsSelectionMode] = useState(false);
 
   useEffect(() => {
     if (locateTargetId) {
@@ -844,31 +1102,117 @@ const InnerFlow = ({
     }
   }, [locateTargetId, fitView, onLocateDone]);
 
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement;
+      if (
+        target.tagName === "INPUT" ||
+        target.tagName === "TEXTAREA" ||
+        target.isContentEditable
+      ) {
+        return;
+      }
+
+      const isArrowKey = [
+        "ArrowUp",
+        "ArrowDown",
+        "ArrowLeft",
+        "ArrowRight"
+      ].includes(e.key);
+
+      if (!isArrowKey) return;
+
+      e.preventDefault();
+      e.stopPropagation();
+
+      const step = e.shiftKey ? 1 : 10;
+      let dx = 0;
+      let dy = 0;
+
+      if (e.key === "ArrowLeft") dx = -step;
+      if (e.key === "ArrowRight") dx = step;
+      if (e.key === "ArrowUp") dy = -step;
+      if (e.key === "ArrowDown") dy = step;
+
+      setNodes((nds) =>
+        nds.map((n) => {
+          if (n.selected) {
+            return {
+              ...n,
+              position: {
+                x: n.position.x + dx,
+                y: n.position.y + dy
+              }
+            };
+          }
+          return n;
+        })
+      );
+    };
+
+    window.addEventListener("keydown", handleKeyDown, { capture: true });
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown, { capture: true });
+    };
+  }, [setNodes]);
+
+  const handleNodeDragStart = useCallback(
+    (_event: React.MouseEvent, node: Node) => {
+      updateNodeInternals(node.id);
+    },
+    [updateNodeInternals]
+  );
+
   return (
-    <ReactFlow
-      nodes={nodes}
-      edges={edges}
-      fitView
-      onNodesChange={handleNodesChange}
-      nodeTypes={nodeTypes}
-      edgeTypes={edgeTypes}
-      defaultEdgeOptions={{
-        type: "noGap",
-        markerEnd: undefined
-      }}
-      snapToGrid
-      snapGrid={[10, 10]}
-      onNodeContextMenu={handleNodeContextMenu}
-      onPaneClick={handlePaneClick}
-      onPaneContextMenu={handlePaneContextMenu}
-    >
-      <Controls />
-    </ReactFlow>
+    <div style={{ width: "100%", height: "100%", position: "relative" }}>
+      <ReactFlow
+        nodes={nodes}
+        edges={edges}
+        fitView
+        onNodesChange={handleNodesChange}
+        onNodeDragStart={handleNodeDragStart}
+        nodeTypes={nodeTypes}
+        edgeTypes={edgeTypes}
+        defaultEdgeOptions={{
+          type: "noGap",
+          markerEnd: undefined
+        }}
+        snapToGrid
+        snapGrid={[10, 10]}
+        onNodeContextMenu={handleNodeContextMenu}
+        onPaneClick={handlePaneClick}
+        onPaneContextMenu={handlePaneContextMenu}
+        panOnDrag={!isSelectionMode}
+        selectionOnDrag={isSelectionMode}
+      >
+        <Controls />
+      </ReactFlow>
+
+      <div className="ea-canvas-mode-switcher">
+        <button
+          type="button"
+          className={`ea-canvas-mode-btn ${!isSelectionMode ? "active" : ""}`}
+          onClick={() => setIsSelectionMode(false)}
+          title="移动画布模式 (Drag to pan canvas)"
+        >
+          🖐️ 移动画布
+        </button>
+        <button
+          type="button"
+          className={`ea-canvas-mode-btn ${isSelectionMode ? "active" : ""}`}
+          onClick={() => setIsSelectionMode(true)}
+          title="框选模式 (Drag to select nodes)"
+        >
+          🔍 锁定 & 框选
+        </button>
+      </div>
+    </div>
   );
 };
 
 export const EntityAttributeGenerator = () => {
   const [sqlText, setSqlText] = useState(defaultSql);
+  const [customLabels, setCustomLabels] = useState<Record<string, string>>({});
   const [nodes, setNodes] = useState<Node<EaNodeData>[]>([]);
   const [edges, setEdges] = useState<Edge[]>([]);
   const [errorMessage, setErrorMessage] = useState("");
@@ -989,7 +1333,64 @@ export const EntityAttributeGenerator = () => {
     );
   }, [edgeWidth]);
 
+  const handleNodeLabelChange = useCallback((nodeId: string, newLabel: string) => {
+    setNodes((nds) =>
+      nds.map((n) => {
+        if (n.id === nodeId) {
+          const fontSize = n.type === "eaEntity" ? entityFontSize : attributeFontSize;
+          const padX = n.type === "eaEntity" ? entityPaddingX : attributePaddingX;
+          const padY = n.type === "eaEntity" ? entityPaddingY : attributePaddingY;
+          const textSize = getTextSize(newLabel, fontSize);
+          return {
+            ...n,
+            data: { ...n.data, label: newLabel },
+            style: {
+              ...n.style,
+              width: textSize.width + padX * 2,
+              height: textSize.height + padY * 2
+            }
+          };
+        }
+        return n;
+      })
+    );
+
+    setCustomLabels((prev) => ({ ...prev, [nodeId]: newLabel }));
+  }, [entityFontSize, attributeFontSize, entityPaddingX, attributePaddingX, entityPaddingY, attributePaddingY]);
+
+  const prepareNodes = useCallback((nodesList: Node<EaNodeData>[]) => {
+    return nodesList.map((node) => {
+      let label = node.data.label;
+      let style = node.style;
+      if (customLabels[node.id]) {
+        label = customLabels[node.id];
+        const fontSize = node.type === "eaEntity" ? entityFontSize : attributeFontSize;
+        const padX = node.type === "eaEntity" ? entityPaddingX : attributePaddingX;
+        const padY = node.type === "eaEntity" ? entityPaddingY : attributePaddingY;
+        const textSize = getTextSize(label, fontSize);
+        style = {
+          ...node.style,
+          width: textSize.width + padX * 2,
+          height: textSize.height + padY * 2
+        };
+      }
+
+      return {
+        ...node,
+        data: {
+          ...node.data,
+          label,
+          onChangeLabel: (newLabel: string) => {
+            handleNodeLabelChange(node.id, newLabel);
+          }
+        },
+        style
+      };
+    });
+  }, [customLabels, handleNodeLabelChange, entityFontSize, attributeFontSize, entityPaddingX, attributePaddingX, entityPaddingY, attributePaddingY]);
+
   const hasResult = nodes.length > 0;
+  const hasSelectedNodes = useMemo(() => nodes.some((n) => n.selected), [nodes]);
   const nodeTypes = useMemo(
     () => ({
       eaEntity: EntityNode,
@@ -1047,13 +1448,13 @@ export const EntityAttributeGenerator = () => {
     if (nodes.length > 0) {
       try {
         const flow = generateFlow(sqlText);
-        setNodes(flow.nodes);
+        setNodes(prepareNodes(flow.nodes));
         setEdges(flow.edges);
       } catch (e) {
         // ignore
       }
     }
-  }, [layoutOverrides]);
+  }, [layoutOverrides, generateFlow, prepareNodes]);
 
   const handleNodeContextMenu = useCallback(
     (event: React.MouseEvent, node: Node) => {
@@ -1100,7 +1501,7 @@ export const EntityAttributeGenerator = () => {
       setParsedTables(tables);
       setSelectedTable("");
       const flow = generateFlow(sql);
-      setNodes(flow.nodes);
+      setNodes(prepareNodes(flow.nodes));
       setEdges(flow.edges);
       setErrorMessage("");
     } catch (error) {
@@ -1110,7 +1511,7 @@ export const EntityAttributeGenerator = () => {
       setSelectedTable("");
       setErrorMessage(error instanceof Error ? error.message : "实体属性图生成失败");
     }
-  }, [generateFlow]);
+  }, [generateFlow, prepareNodes]);
 
   const handleGenerate = () => {
     runGenerate(sqlText);
@@ -1123,7 +1524,7 @@ export const EntityAttributeGenerator = () => {
 
     try {
       const flow = generateFlow(sqlText);
-      setNodes(flow.nodes);
+      setNodes(prepareNodes(flow.nodes));
       setEdges(flow.edges);
       setErrorMessage("");
     } catch (error) {
@@ -1142,7 +1543,7 @@ export const EntityAttributeGenerator = () => {
       const flow = graphToEntityAttributeFlow(graph, {
         beautifyLargeAttributeEntities: true
       });
-      setNodes(flow.nodes);
+      setNodes(prepareNodes(flow.nodes));
       setEdges(flow.edges);
       setErrorMessage("");
     } catch (error) {
@@ -1158,7 +1559,98 @@ export const EntityAttributeGenerator = () => {
     setParsedTables([]);
     setSelectedTable("");
     setLocateTargetId(null);
+    setCustomLabels({});
   };
+
+  const handleLayoutSelected = useCallback(() => {
+    const selectedNodes = nodes.filter((n) => n.selected);
+    if (selectedNodes.length === 0) return;
+
+    const entityIds = new Set<string>();
+    selectedNodes.forEach((node) => {
+      if (node.type === "eaEntity") {
+        entityIds.add(node.id);
+      } else if (node.type === "eaAttribute") {
+        const parentId = node.id.split("-attr-")[0];
+        if (parentId) {
+          entityIds.add(parentId);
+        }
+      }
+    });
+
+    if (entityIds.size === 0) return;
+
+    const edgeHandleUpdates: Record<string, { sourceHandle: string; targetHandle: string }> = {};
+
+    setNodes((currentNodes) => {
+      let updatedNodes = [...currentNodes];
+      
+      entityIds.forEach((entityId) => {
+        const entityNode = updatedNodes.find((n) => n.id === entityId);
+        if (!entityNode) return;
+
+        const attrNodes = updatedNodes.filter((n) => n.id.startsWith(`${entityId}-attr-`));
+        
+        const { entityNode: newEntity, attrNodes: newAttrs, edgeUpdates } = layoutSingleClusterInPlace(
+          entityNode,
+          attrNodes,
+          {
+            entityBorderWidth,
+            attributeBorderWidth,
+            entityFontFamily,
+            attributeFontFamily,
+            entityFontSize,
+            attributeFontSize,
+            entityPaddingX,
+            entityPaddingY,
+            attributePaddingX,
+            attributePaddingY,
+            underlinePrimaryKey,
+            layoutOverrides,
+            beautifyLargeAttributeEntities: false
+          }
+        );
+
+        Object.assign(edgeHandleUpdates, edgeUpdates);
+
+        updatedNodes = updatedNodes.map((n) => {
+          if (n.id === entityId) return newEntity;
+          const newAttr = newAttrs.find((an) => an.id === n.id);
+          return newAttr || n;
+        });
+      });
+
+      return updatedNodes;
+    });
+
+    setEdges((currentEdges) => {
+      return currentEdges.map((edge) => {
+        const update = edgeHandleUpdates[edge.id];
+        if (update) {
+          return {
+            ...edge,
+            sourceHandle: update.sourceHandle,
+            targetHandle: update.targetHandle
+          };
+        }
+        return edge;
+      });
+    });
+  }, [
+    nodes,
+    entityBorderWidth,
+    attributeBorderWidth,
+    entityFontFamily,
+    attributeFontFamily,
+    entityFontSize,
+    attributeFontSize,
+    entityPaddingX,
+    entityPaddingY,
+    attributePaddingX,
+    attributePaddingY,
+    underlinePrimaryKey,
+    layoutOverrides
+  ]);
 
   const handleExportPng = useCallback(async () => {
     const target = document.getElementById("ea-export-target");
@@ -1224,6 +1716,23 @@ export const EntityAttributeGenerator = () => {
           </button>
           <button type="button" onClick={handleBeautify} disabled={!hasResult}>
             一键美化
+          </button>
+          <button
+            type="button"
+            onClick={handleLayoutSelected}
+            disabled={!hasSelectedNodes}
+            style={
+              hasSelectedNodes
+                ? {
+                    backgroundColor: "#3b82f6",
+                    color: "#ffffff",
+                    borderColor: "#2563eb",
+                    boxShadow: "0 0 8px rgba(59, 130, 246, 0.4)"
+                  }
+                : undefined
+            }
+          >
+            排版选中
           </button>
           <button type="button" onClick={handleLargeAttributeBeautify}>
             12+属性美化
@@ -1450,6 +1959,7 @@ export const EntityAttributeGenerator = () => {
                 handlePaneContextMenu={handlePaneContextMenu}
                 locateTargetId={locateTargetId}
                 onLocateDone={() => setLocateTargetId(null)}
+                setNodes={setNodes}
               />
             </ReactFlowProvider>
           ) : (
