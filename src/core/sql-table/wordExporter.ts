@@ -26,10 +26,27 @@ const lineBorder = {
   color: "000000"
 };
 
+const thinBorder = {
+  style: BorderStyle.SINGLE,
+  size: 8,
+  color: "000000"
+};
+
 const COLUMN_WIDTHS = [2200, 1800, 1000, 900, 900, 4300];
 
-const makeCell = (text: string, isHeader = false, width?: number): TableCell =>
-  new TableCell({
+const makeCell = (
+  text: string,
+  rowType: "header" | "middle" | "last",
+  width?: number
+): TableCell => {
+  const isHeader = rowType === "header";
+  
+  const borderTop = isHeader ? lineBorder : noBorder;
+  const borderBottom = isHeader 
+    ? thinBorder 
+    : (rowType === "last" ? lineBorder : noBorder);
+
+  return new TableCell({
     children: [
       new Paragraph({
         alignment: AlignmentType.LEFT,
@@ -43,16 +60,10 @@ const makeCell = (text: string, isHeader = false, width?: number): TableCell =>
       })
     ],
     borders: {
-      top: noBorder,
+      top: borderTop,
+      bottom: borderBottom,
       left: noBorder,
-      right: noBorder,
-      bottom: isHeader
-        ? {
-            style: BorderStyle.SINGLE,
-            size: 8,
-            color: "000000"
-          }
-        : noBorder
+      right: noBorder
     },
     width: width
       ? {
@@ -61,27 +72,29 @@ const makeCell = (text: string, isHeader = false, width?: number): TableCell =>
         }
       : undefined
   });
+};
 
 const makeTable = (table: TableSchema): Table => {
   const header = new TableRow({
     children: ["字段名", "类型", "长度", "主键", "非空", "说明"].map((text, index) =>
-      makeCell(text, true, COLUMN_WIDTHS[index])
+      makeCell(text, "header", COLUMN_WIDTHS[index])
     )
   });
 
-  const rows = table.columns.map(
-    (column) =>
-      new TableRow({
-        children: [
-          column.name,
-          column.dataType,
-          column.length ?? "-",
-          column.isPrimaryKey ? "Y" : "",
-          column.isNullable ? "N" : "Y",
-          column.comment ?? ""
-        ].map((text, cellIndex) => makeCell(text, false, COLUMN_WIDTHS[cellIndex]))
-      })
-  );
+  const rows = table.columns.map((column, rowIndex) => {
+    const isLast = rowIndex === table.columns.length - 1;
+    const rowType = isLast ? "last" : "middle";
+    return new TableRow({
+      children: [
+        column.name,
+        column.dataType,
+        column.length ?? "-",
+        column.isPrimaryKey ? "Y" : "",
+        column.isNullable ? "N" : "Y",
+        column.comment ?? ""
+      ].map((text, cellIndex) => makeCell(text, rowType, COLUMN_WIDTHS[cellIndex]))
+    });
+  });
 
   return new Table({
     layout: TableLayoutType.FIXED,

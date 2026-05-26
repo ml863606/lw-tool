@@ -20,6 +20,28 @@ CREATE TABLE \`user_profile\` (
   PRIMARY KEY (\`id\`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户资料表';`;
 
+const IconTable = () => (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#10b981" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <rect x="3" y="3" width="18" height="18" rx="2"/>
+    <path d="M3 9h18M9 21V9"/>
+  </svg>
+);
+
+const IconReset = () => (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#6b7280" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+    <path d="M3 3v5h5"/>
+  </svg>
+);
+
+const IconWord = () => (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#2563eb" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+    <path d="M14 2v6h6"/>
+    <path d="M8 12l2 6 2-4 2 4 2-6"/>
+  </svg>
+);
+
 export const SqlTableGenerator = () => {
   const [sqlText, setSqlText] = useState(defaultSql);
   const [chapter, setChapter] = useState("1");
@@ -96,12 +118,15 @@ export const SqlTableGenerator = () => {
         <div className="brand">三线表生成器</div>
         <div className="toolbar-actions">
           <button type="button" onClick={handleGenerate}>
+            <IconTable />
             生成三线表
           </button>
           <button type="button" onClick={handleReset}>
+            <IconReset />
             恢复示例
           </button>
           <button type="button" onClick={handleExportWord} disabled={!hasResult}>
+            <IconWord />
             导出 Word
           </button>
         </div>
@@ -126,7 +151,11 @@ export const SqlTableGenerator = () => {
         <section className="table-preview-panel">
           <h2>三线表预览</h2>
           {hasResult ? (
-            <div className="table-preview-list">{renderedTables}</div>
+            <div className="table-preview-list">
+              <div className="a4-page">
+                {renderedTables}
+              </div>
+            </div>
           ) : (
             <p className="placeholder-hint">请先粘贴 MySQL DDL 并点击“生成三线表”。</p>
           )}

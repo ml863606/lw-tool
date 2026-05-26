@@ -32,6 +32,9 @@ body,
 }
 
 .tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   border: 1px solid #d1d5db;
   background: #f9fafb;
   color: #111827;
@@ -39,6 +42,8 @@ body,
   padding: 8px 14px;
   cursor: pointer;
   font-size: 14px;
+  white-space: nowrap;
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
 }
 
 .tab-btn-active {
@@ -68,12 +73,17 @@ body,
 }
 
 .toolbar-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   border: 1px solid #111827;
   background: #ffffff;
   color: #111827;
   border-radius: 8px;
   padding: 8px 14px;
   cursor: pointer;
+  font-size: 13px;
+  white-space: nowrap;
 }
 
 .toolbar-actions button:disabled {
@@ -250,13 +260,31 @@ body,
   overflow: auto;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  align-items: center;
+  background: #f3f4f6;
+  padding: 20px;
+  border-radius: 6px;
+}
+
+.a4-page {
+  width: 794px;
+  min-height: 1123px;
+  background: #ffffff;
+  padding: 3cm 2.5cm;
+  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -4px rgba(0, 0, 0, 0.1), 0 0 0 1px rgba(0, 0, 0, 0.05);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+  font-family: SimSun, "Songti SC", STSong, serif;
 }
 
 .three-line-table-card {
-  border: 1px solid #e5e7eb;
-  border-radius: 8px;
-  padding: 10px;
+  border: none;
+  border-radius: 0;
+  padding: 0;
+  background: transparent;
+  color: #000000;
 }
 
 .three-line-table-card h3 {
@@ -526,6 +554,7 @@ body,
 }
 
 .ea-entity-node {
+  position: relative;
   width: 100%;
   height: 100%;
   border: 2px solid #111827;
@@ -539,9 +568,11 @@ body,
   text-align: center;
   box-sizing: border-box;
   white-space: nowrap;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .ea-attribute-node {
+  position: relative;
   width: 100%;
   height: 100%;
   border: 2px solid #111827;
@@ -555,6 +586,25 @@ body,
   text-align: center;
   white-space: nowrap;
   box-sizing: border-box;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+/* React Flow Node Selection Highlight */
+.react-flow__node.selected {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+.react-flow__node.selected .ea-entity-node {
+  border-color: #3b82f6 !important;
+  background-color: #f0f6ff !important; /* Soft highlighted background */
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.25) !important;
+}
+
+.react-flow__node.selected .ea-attribute-node {
+  border-color: #3b82f6 !important;
+  background-color: #f0f6ff !important; /* Soft highlighted background */
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.25) !important;
 }
 
 .ea-attribute-key {
@@ -712,3 +762,74 @@ body,
 .react-flow__background {
   background-color: #ffffff !important;
 }
+
+/* ===== Canvas Interaction Mode Switcher ===== */
+.ea-canvas-mode-switcher {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  z-index: 10;
+  display: flex;
+  background-color: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+  padding: 4px;
+  gap: 4px;
+}
+
+.ea-canvas-mode-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: 6px;
+  border: none;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  background-color: transparent;
+  color: #4b5563;
+}
+
+.ea-canvas-mode-btn:hover {
+  background-color: #f3f4f6;
+  color: #1f2937;
+}
+
+.ea-canvas-mode-btn.active {
+  background-color: #3b82f6;
+  color: #ffffff;
+}
+
+.ea-canvas-mode-btn.active:hover {
+  background-color: #2563eb;
+}
+
+/* ===== ReactFlow Selection Box Optimization ===== */
+.react-flow__selection {
+  background: rgba(59, 130, 246, 0.08) !important; /* Soft transparent blue highlight */
+  border: 2px solid #3b82f6 !important; /* Solid highlight border */
+  box-shadow: 0 0 10px rgba(59, 130, 246, 0.3) !important; /* Glowing effect */
+  border-radius: 4px;
+  pointer-events: none !important;
+}
+
+.react-flow__nodesselection-rect {
+  border: 1.5px dashed #3b82f6 !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  box-shadow: 0 0 8px rgba(59, 130, 246, 0.2) !important;
+  pointer-events: auto !important;
+  cursor: move !important;
+}
+
+.react-flow__nodesselection {
+  background: transparent !important;
+  background-color: transparent !important;
+  pointer-events: auto !important;
+  cursor: move !important;
+}
+
+

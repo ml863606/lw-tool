@@ -227,7 +227,9 @@ const buildLayoutCompact = async (
       "elk.direction": nodeStyle.layoutDirection === "LR" ? "RIGHT" : "DOWN",
       "elk.layered.spacing.nodeNodeBetweenLayers": "80", // Maintain stable 80px vertical layer gap
       "elk.spacing.nodeNode": String(nodeStyle.functionGap),
-      "elk.edgeRouting": "ORTHOGONAL"
+      "elk.edgeRouting": "ORTHOGONAL",
+      "elk.layered.considerModelOrder.strategy": "PREFER_NODES",
+      "elk.layered.crossingMinimization.forceNodeModelOrder": "true"
     },
     children: nodes.map((node) => ({
       id: node.id,
@@ -320,20 +322,9 @@ const runLayoutWithGaps = (
     inDegreeById.set(edge.target, (inDegreeById.get(edge.target) ?? 0) + 1);
   }
 
-  for (const [parentId, children] of childrenById) {
-    children.sort((a, b) => {
-      const nodeA = nodeById.get(a);
-      const nodeB = nodeById.get(b);
-      const ax = nodeA?.position.x ?? 0;
-      const bx = nodeB?.position.x ?? 0;
-      return ax !== bx ? ax - bx : a.localeCompare(b);
-    });
-    childrenById.set(parentId, children);
-  }
-
+  // Keep the children order exactly as defined in currentEdges (which matches JSON order)
   const rootIds = currentNodes
     .filter((node) => (inDegreeById.get(node.id) ?? 0) === 0)
-    .sort((a, b) => a.position.x - b.position.x)
     .map((node) => node.id);
 
   if (!rootIds.length) return currentNodes;
@@ -450,7 +441,9 @@ export const ModuleGeneratorV2 = () => {
       const tree = parseModuleTree(input);
       const graph = treeToGraphCompact(tree, style);
       const layouted = await buildLayoutCompact(graph.nodes, graph.edges, style);
-      setNodes(layouted.nodes);
+      // Run beautifyLayout on the layouted nodes to ensure they strictly follow the JSON order initially
+      const orderedNodes = beautifyLayout(layouted.nodes, layouted.edges);
+      setNodes(orderedNodes);
       setEdges(layouted.edges);
       setErrorMessage("");
     } catch (error) {

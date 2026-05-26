@@ -11,14 +11,14 @@ export const buildTableCaption = (
   tableIndex: number
 ): string => {
   const chapter = normalizeChapter(chapterInput);
-  const suffix = table.tableComment ? `（${table.tableComment}）` : "";
-  return `表${chapter}.${tableIndex + 1} ${table.tableName}${suffix}`;
+  const name = table.tableComment?.trim() || table.tableName;
+  return `表 ${chapter}.${tableIndex + 1} ${name}`;
 };
 
 export const buildTableDescription = (table: TableSchema): string => {
-  const fieldPairs = table.columns
-    .map((column) => `${column.name}${column.comment?.trim() || "未备注"}`)
+  const tableName = table.tableComment?.trim() || table.tableName;
+  const fields = table.columns
+    .map((column) => column.comment?.trim() || column.name)
     .join("、");
-
-  return `${table.tableName}表有${table.columns.length}个字段：${fieldPairs}`;
+  return `${tableName}有 ${fields} 等字段。`;
 };
