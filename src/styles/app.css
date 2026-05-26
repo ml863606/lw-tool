@@ -250,13 +250,31 @@ body,
   overflow: auto;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  align-items: center;
+  background: #f3f4f6;
+  padding: 20px;
+  border-radius: 6px;
+}
+
+.a4-page {
+  width: 794px;
+  min-height: 1123px;
+  background: #ffffff;
+  padding: 3cm 2.5cm;
+  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -4px rgba(0, 0, 0, 0.1), 0 0 0 1px rgba(0, 0, 0, 0.05);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+  font-family: SimSun, "Songti SC", STSong, serif;
 }
 
 .three-line-table-card {
-  border: 1px solid #e5e7eb;
-  border-radius: 8px;
-  padding: 10px;
+  border: none;
+  border-radius: 0;
+  padding: 0;
+  background: transparent;
+  color: #000000;
 }
 
 .three-line-table-card h3 {

@@ -103,7 +103,19 @@ const parseColumnLine = (line: string): TableColumn | null => {
   const name = normalizeIdentifier(columnMatch[1]);
   const fullType = columnMatch[2].trim();
   const lengthMatch = fullType.match(/\(([^)]*)\)/);
-  const length = lengthMatch?.[1]?.trim();
+  let length = lengthMatch?.[1]?.trim();
+  const dataType = fullType.replace(/\([^)]*\)/, "").trim();
+
+  const lowerType = dataType.toLowerCase();
+  if (lowerType === "datetime") {
+    length = undefined;
+  } else if (!length) {
+    if (lowerType === "bigint") {
+      length = "20";
+    } else if (lowerType === "tinyint") {
+      length = "1";
+    }
+  }
 
   const isNullable = !/\bNOT\s+NULL\b/i.test(line);
   const defaultMatch = line.match(/\bDEFAULT\s+((?:'[^']*')|(?:"[^"]*")|(?:[^\s,]+))/i);
@@ -111,7 +123,7 @@ const parseColumnLine = (line: string): TableColumn | null => {
 
   return {
     name,
-    dataType: fullType,
+    dataType,
     length,
     isPrimaryKey: false,
     isNullable,

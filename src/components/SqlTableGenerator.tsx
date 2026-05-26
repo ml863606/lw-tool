@@ -126,7 +126,11 @@ export const SqlTableGenerator = () => {
         <section className="table-preview-panel">
           <h2>三线表预览</h2>
           {hasResult ? (
-            <div className="table-preview-list">{renderedTables}</div>
+            <div className="table-preview-list">
+              <div className="a4-page">
+                {renderedTables}
+              </div>
+            </div>
           ) : (
             <p className="placeholder-hint">请先粘贴 MySQL DDL 并点击“生成三线表”。</p>
           )}
