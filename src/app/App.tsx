@@ -54,6 +54,50 @@ type NodeData = {
 
 type GeneratorTab = "module" | "module2" | "usecase" | "table" | "er" | "ea" | "flowchart";
 
+const TAB_ICONS: Record<GeneratorTab, JSX.Element> = {
+  module: (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#6366f1" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/>
+      <rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>
+    </svg>
+  ),
+  module2: (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#8b5cf6" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M3 6h18M3 12h18M3 18h18"/><circle cx="7" cy="6" r="2" fill="#8b5cf6" stroke="none"/>
+      <circle cx="7" cy="12" r="2" fill="#8b5cf6" stroke="none"/><circle cx="7" cy="18" r="2" fill="#8b5cf6" stroke="none"/>
+    </svg>
+  ),
+  usecase: (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#0ea5e9" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/>
+    </svg>
+  ),
+  table: (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#10b981" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/>
+    </svg>
+  ),
+  er: (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="2" y="7" width="8" height="10" rx="1"/><rect x="14" y="7" width="8" height="10" rx="1"/>
+      <path d="M10 12h4"/>
+    </svg>
+  ),
+  ea: (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#ef4444" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <ellipse cx="12" cy="12" rx="10" ry="6"/><circle cx="12" cy="12" r="2" fill="#ef4444" stroke="none"/>
+      <path d="M2 12h4M18 12h4"/>
+    </svg>
+  ),
+  flowchart: (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#ec4899" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="8" y="2" width="8" height="5" rx="1"/><rect x="8" y="17" width="8" height="5" rx="1"/>
+      <path d="M12 7v4m0 2v4M5 9H3a1 1 0 0 0-1 1v4a1 1 0 0 0 1 1h2m14-6h2a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-2"/>
+      <path d="M5 12h4M15 12h4" strokeDasharray="2 2"/>
+    </svg>
+  )
+};
+
 const TAB_ITEMS: Array<{ key: GeneratorTab; label: string }> = [
   { key: "module", label: "功能模块图" },
   { key: "module2", label: "功能模块图2" },
@@ -390,6 +434,7 @@ export const App = () => {
             className={activeTab === tab.key ? "tab-btn tab-btn-active" : "tab-btn"}
             onClick={() => setActiveTab(tab.key)}
           >
+            {TAB_ICONS[tab.key]}
             {tab.label}
           </button>
         ))}

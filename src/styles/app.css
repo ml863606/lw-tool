@@ -32,6 +32,9 @@ body,
 }
 
 .tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   border: 1px solid #d1d5db;
   background: #f9fafb;
   color: #111827;
@@ -39,6 +42,8 @@ body,
   padding: 8px 14px;
   cursor: pointer;
   font-size: 14px;
+  white-space: nowrap;
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
 }
 
 .tab-btn-active {
@@ -68,12 +73,17 @@ body,
 }
 
 .toolbar-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   border: 1px solid #111827;
   background: #ffffff;
   color: #111827;
   border-radius: 8px;
   padding: 8px 14px;
   cursor: pointer;
+  font-size: 13px;
+  white-space: nowrap;
 }
 
 .toolbar-actions button:disabled {
