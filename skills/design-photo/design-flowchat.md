@@ -102,6 +102,8 @@ config:
   theme: redux
   look: neo
   layout: dagre
+  flowchart:
+    curve: linear  # 强制使用直线（linear）或直角折线  
 ---
 graph TD
 Start([开始]) --> A[登录后台系统]
