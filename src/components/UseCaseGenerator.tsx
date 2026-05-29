@@ -216,7 +216,8 @@ const buildUseCaseGraph = (
   fontFamily: string,
   fontSize: number,
   actorHandleOffset: number,
-  usecaseGap: number
+  usecaseGap: number,
+  showFunctions: boolean
 ): { nodes: Node[]; edges: Edge[] } => {
   const nodes: Node[] = [];
   const edges: Edge[] = [];
@@ -318,84 +319,86 @@ const buildUseCaseGraph = (
     });
   });
 
-  centerUsecases.forEach((module) => {
-    const parentY = moduleY.get(module.name) ?? centerTop;
-    const funcStep = 80 + functionGap;
-    const startOffset = ((module.functions.length - 1) * funcStep) / 2;
-    const parentEllipseSize = moduleEllipseSizeByName.get(module.name) ?? moduleSize;
+  if (showFunctions) {
+    centerUsecases.forEach((module) => {
+      const parentY = moduleY.get(module.name) ?? centerTop;
+      const funcStep = 80 + functionGap;
+      const startOffset = ((module.functions.length - 1) * funcStep) / 2;
+      const parentEllipseSize = moduleEllipseSizeByName.get(module.name) ?? moduleSize;
 
-    module.functions.forEach((functionName, functionIndex) => {
-      const y = parentY - startOffset + functionIndex * funcStep;
-      const nodeId = `function-${module.name}-${functionIndex}`;
-      const functionMaxByParent: EllipseSize = {
-        width: Math.max(FUNCTION_MIN_SIZE.width, parentEllipseSize.width - SIZE_GAP),
-        height: Math.max(FUNCTION_MIN_SIZE.height, parentEllipseSize.height - SIZE_GAP)
-      };
-      const functionMaxSize: EllipseSize = {
-        width: Math.min(functionSize.width, functionMaxByParent.width),
-        height: Math.min(functionSize.height, functionMaxByParent.height)
-      };
-      const textAdaptiveFunctionSize = calcAdaptiveEllipseSize(functionName, FUNCTION_MIN_SIZE, functionMaxByParent);
-      const adaptiveFunctionSize = resolveEllipseSize(
-        functionMaxSize,
-        textAdaptiveFunctionSize,
-        FUNCTION_MIN_SIZE,
-        functionMaxByParent
-      );
+      module.functions.forEach((functionName, functionIndex) => {
+        const y = parentY - startOffset + functionIndex * funcStep;
+        const nodeId = `function-${module.name}-${functionIndex}`;
+        const functionMaxByParent: EllipseSize = {
+          width: Math.max(FUNCTION_MIN_SIZE.width, parentEllipseSize.width - SIZE_GAP),
+          height: Math.max(FUNCTION_MIN_SIZE.height, parentEllipseSize.height - SIZE_GAP)
+        };
+        const functionMaxSize: EllipseSize = {
+          width: Math.min(functionSize.width, functionMaxByParent.width),
+          height: Math.min(functionSize.height, functionMaxByParent.height)
+        };
+        const textAdaptiveFunctionSize = calcAdaptiveEllipseSize(functionName, FUNCTION_MIN_SIZE, functionMaxByParent);
+        const adaptiveFunctionSize = resolveEllipseSize(
+          functionMaxSize,
+          textAdaptiveFunctionSize,
+          FUNCTION_MIN_SIZE,
+          functionMaxByParent
+        );
 
-      const finalWidth = fixedWidth ?? adaptiveFunctionSize.width;
+        const finalWidth = fixedWidth ?? adaptiveFunctionSize.width;
 
-      nodes.push({
-        id: nodeId,
-        position: { x: rightX, y },
-        data: { label: functionName },
-        sourcePosition: Position.Right,
-        targetPosition: Position.Left,
-        style: {
-          width: finalWidth,
-          height: adaptiveFunctionSize.height,
-          border: "2px solid #111827",
-          borderRadius: "50%",
-          background: "#ffffff",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          textAlign: "center",
-          padding: "6px 14px",
-          boxSizing: "border-box",
-          fontSize: fontSize,
-          fontFamily: fontFamily,
-          whiteSpace: "nowrap"
-        }
-      });
-
-      const moduleNodeId = moduleNodeIdByName.get(module.name);
-      if (moduleNodeId) {
-        edges.push({
-          id: `include-${moduleNodeId}-${nodeId}`,
-          source: moduleNodeId,
-          target: nodeId,
-          type: "straight",
-          label: "<<include>>",
-          labelStyle: {
-            fill: "#111827",
-            fontStyle: "italic",
-            fontSize: fontSize,
-            fontFamily: fontFamily
-          },
+        nodes.push({
+          id: nodeId,
+          position: { x: rightX, y },
+          data: { label: functionName },
+          sourcePosition: Position.Right,
+          targetPosition: Position.Left,
           style: {
-            stroke: "#111827",
-            strokeWidth: 1.5,
-            strokeDasharray: "6 4"
-          },
-          markerEnd: {
-            type: MarkerType.ArrowClosed,
-            color: "#111827"
+            width: finalWidth,
+            height: adaptiveFunctionSize.height,
+            border: "2px solid #111827",
+            borderRadius: "50%",
+            background: "#ffffff",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            textAlign: "center",
+            padding: "6px 14px",
+            boxSizing: "border-box",
+            fontSize: fontSize,
+            fontFamily: fontFamily,
+            whiteSpace: "nowrap"
           }
         });
-      }
+
+        const moduleNodeId = moduleNodeIdByName.get(module.name);
+        if (moduleNodeId) {
+          edges.push({
+            id: `include-${moduleNodeId}-${nodeId}`,
+            source: moduleNodeId,
+            target: nodeId,
+            type: "straight",
+            label: "<<include>>",
+            labelStyle: {
+              fill: "#111827",
+              fontStyle: "italic",
+              fontSize: fontSize,
+              fontFamily: fontFamily
+            },
+            style: {
+              stroke: "#111827",
+              strokeWidth: 1.5,
+              strokeDasharray: "6 4"
+            },
+            markerEnd: {
+              type: MarkerType.ArrowClosed,
+              color: "#111827"
+            }
+          });
+        }
+      });
     });
-  });
+  }
 
   actorToModules.forEach((actor, index) => {
     const nodeId = `actor-${index}`;
@@ -460,6 +463,7 @@ export const UseCaseGenerator = () => {
   const [functionGap, setFunctionGap] = useState(5);
   const [usecaseGap, setUsecaseGap] = useState(180);
   const [unifiedFunctionWidth, setUnifiedFunctionWidth] = useState(true);
+  const [showFunctions, setShowFunctions] = useState(true);
   const [actorIconStyle, setActorIconStyle] = useState<"drawio" | "visio">("drawio");
   const [fontFamily, setFontFamily] = useState("SimSun");
   const [fontSize, setFontSize] = useState(16);
@@ -484,14 +488,15 @@ export const UseCaseGenerator = () => {
         fontFamily,
         fontSize,
         actorHandleOffset,
-        usecaseGap
+        usecaseGap,
+        showFunctions
       );
 
       setNodes(graph.nodes);
       setEdges(graph.edges);
       setErrorMessage("");
     },
-    [normalizedSizes.functionSize, normalizedSizes.moduleSize, functionGap, unifiedFunctionWidth, actorIconStyle, fontFamily, fontSize, actorHandleOffset, usecaseGap]
+    [normalizedSizes.functionSize, normalizedSizes.moduleSize, functionGap, unifiedFunctionWidth, actorIconStyle, fontFamily, fontSize, actorHandleOffset, usecaseGap, showFunctions]
   );
 
   const handleGenerate = () => {
@@ -521,6 +526,7 @@ export const UseCaseGenerator = () => {
     setFunctionGap(5);
     setUsecaseGap(180);
     setUnifiedFunctionWidth(true);
+    setShowFunctions(true);
     setActorIconStyle("drawio");
     setFontFamily("SimSun");
     setFontSize(16);
@@ -633,26 +639,39 @@ export const UseCaseGenerator = () => {
               />
               <span style={{ color: "#4b5563" }}>px</span>
             </label>
-            <label style={{ display: "grid", gridTemplateColumns: "100px 1fr 30px", alignItems: "center", gap: "8px", fontSize: "12px" }}>
-              <span>功能项间隔</span>
-              <input
-                type="number"
-                list="uc-gap-presets"
-                value={functionGap}
-                onChange={(event) => setFunctionGap(event.target.value === "" ? 0 : Number(event.target.value))}
-                style={{ width: "100%", padding: "4px 8px", borderRadius: "4px", border: "1px solid #d1d5db", boxSizing: "border-box" }}
-              />
-              <span style={{ color: "#4b5563" }}>px</span>
-            </label>
             <label className="checkbox-label" style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "12px", cursor: "pointer", marginTop: "4px" }}>
               <input
                 type="checkbox"
-                checked={unifiedFunctionWidth}
-                onChange={(event) => setUnifiedFunctionWidth(event.target.checked)}
+                checked={showFunctions}
+                onChange={(event) => setShowFunctions(event.target.checked)}
                 style={{ width: "16px", height: "16px", cursor: "pointer" }}
               />
-              <span>统一功能项宽度</span>
+              <span>显示功能节点</span>
             </label>
+            {showFunctions && (
+              <>
+                <label style={{ display: "grid", gridTemplateColumns: "100px 1fr 30px", alignItems: "center", gap: "8px", fontSize: "12px" }}>
+                  <span>功能项间隔</span>
+                  <input
+                    type="number"
+                    list="uc-gap-presets"
+                    value={functionGap}
+                    onChange={(event) => setFunctionGap(event.target.value === "" ? 0 : Number(event.target.value))}
+                    style={{ width: "100%", padding: "4px 8px", borderRadius: "4px", border: "1px solid #d1d5db", boxSizing: "border-box" }}
+                  />
+                  <span style={{ color: "#4b5563" }}>px</span>
+                </label>
+                <label className="checkbox-label" style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "12px", cursor: "pointer", marginTop: "4px" }}>
+                  <input
+                    type="checkbox"
+                    checked={unifiedFunctionWidth}
+                    onChange={(event) => setUnifiedFunctionWidth(event.target.checked)}
+                    style={{ width: "16px", height: "16px", cursor: "pointer" }}
+                  />
+                  <span>统一功能项宽度</span>
+                </label>
+              </>
+            )}
             <label style={{ display: "grid", gridTemplateColumns: "100px 1fr 30px", alignItems: "center", gap: "8px", fontSize: "12px" }}>
               <span>参与者图标</span>
               <select
@@ -707,32 +726,36 @@ export const UseCaseGenerator = () => {
               </select>
               <span />
             </label>
-            <label style={{ display: "grid", gridTemplateColumns: "100px 1fr 30px", alignItems: "center", gap: "8px", fontSize: "12px" }}>
-              <span>功能点上限宽</span>
-              <input
-                type="number"
-                list="uc-func-width-presets"
-                value={functionEllipseSize.width || ""}
-                onChange={(event) =>
-                  setFunctionEllipseSize((prev) => ({ ...prev, width: event.target.value === "" ? 0 : Number(event.target.value) }))
-                }
-                style={{ width: "100%", padding: "4px 8px", borderRadius: "4px", border: "1px solid #d1d5db", boxSizing: "border-box" }}
-              />
-              <span style={{ color: "#4b5563" }}>px</span>
-            </label>
-            <label style={{ display: "grid", gridTemplateColumns: "100px 1fr 30px", alignItems: "center", gap: "8px", fontSize: "12px" }}>
-              <span>功能点上限高</span>
-              <input
-                type="number"
-                list="uc-func-height-presets"
-                value={functionEllipseSize.height || ""}
-                onChange={(event) =>
-                  setFunctionEllipseSize((prev) => ({ ...prev, height: event.target.value === "" ? 0 : Number(event.target.value) }))
-                }
-                style={{ width: "100%", padding: "4px 8px", borderRadius: "4px", border: "1px solid #d1d5db", boxSizing: "border-box" }}
-              />
-              <span style={{ color: "#4b5563" }}>px</span>
-            </label>
+            {showFunctions && (
+              <>
+                <label style={{ display: "grid", gridTemplateColumns: "100px 1fr 30px", alignItems: "center", gap: "8px", fontSize: "12px" }}>
+                  <span>功能点上限宽</span>
+                  <input
+                    type="number"
+                    list="uc-func-width-presets"
+                    value={functionEllipseSize.width || ""}
+                    onChange={(event) =>
+                      setFunctionEllipseSize((prev) => ({ ...prev, width: event.target.value === "" ? 0 : Number(event.target.value) }))
+                    }
+                    style={{ width: "100%", padding: "4px 8px", borderRadius: "4px", border: "1px solid #d1d5db", boxSizing: "border-box" }}
+                  />
+                  <span style={{ color: "#4b5563" }}>px</span>
+                </label>
+                <label style={{ display: "grid", gridTemplateColumns: "100px 1fr 30px", alignItems: "center", gap: "8px", fontSize: "12px" }}>
+                  <span>功能点上限高</span>
+                  <input
+                    type="number"
+                    list="uc-func-height-presets"
+                    value={functionEllipseSize.height || ""}
+                    onChange={(event) =>
+                      setFunctionEllipseSize((prev) => ({ ...prev, height: event.target.value === "" ? 0 : Number(event.target.value) }))
+                    }
+                    style={{ width: "100%", padding: "4px 8px", borderRadius: "4px", border: "1px solid #d1d5db", boxSizing: "border-box" }}
+                  />
+                  <span style={{ color: "#4b5563" }}>px</span>
+                </label>
+              </>
+            )}
           </div>
           <p className="usecase-tip">输入结构：actors[].modules[].functions[]；系统会自动生成 参与者-模块 关联线 和 模块-功能点 &lt;&lt;include&gt;&gt; 关系线。</p>
           <p className="usecase-tip">节点椭圆按文字自适应（不换行）；滑块控制椭圆尺寸上限；支持统一宽度设定。</p>
