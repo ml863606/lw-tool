@@ -154,35 +154,61 @@ body {
   font-weight: bold;
 }
 
-/* 范围滑动条美化 */
-.range-input {
+/* 数字输入框美化 */
+.number-input-wrapper {
   display: flex;
   align-items: center;
-}
-
-.range-input input[type="range"] {
-  -webkit-appearance: none;
+  position: relative;
   width: 100%;
-  height: 6px;
-  border-radius: 3px;
   background: var(--glass-input-bg);
-  outline: none;
-}
-
-.range-input input[type="range"]::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: var(--accent-gradient);
-  cursor: pointer;
-  box-shadow: 0 0 10px var(--accent-color);
+  border: 1px solid var(--glass-border);
+  border-radius: 10px;
   transition: var(--transition-smooth);
 }
 
-.range-input input[type="range"]::-webkit-slider-thumb:hover {
-  transform: scale(1.2);
-  box-shadow: 0 0 15px var(--accent-color);
+.number-input-wrapper:hover {
+  border-color: rgba(255, 255, 255, 0.15);
+}
+
+.number-input-wrapper:focus-within {
+  border-color: var(--accent-color);
+  box-shadow: 0 0 12px var(--accent-glow);
+}
+
+.number-input-wrapper input[type="number"] {
+  width: 100%;
+  padding: 10px 45px 10px 14px;
+  background: transparent;
+  border: none;
+  color: var(--text-primary);
+  font-family: var(--font-primary);
+  font-size: 14px;
+  font-weight: 500;
+  outline: none;
+}
+
+/* 隐藏 Chrome, Safari, Edge, Opera 默认微调器 */
+.number-input-wrapper input::-webkit-outer-spin-button,
+.number-input-wrapper input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+/* 隐藏 Firefox 默认微调器 */
+.number-input-wrapper input[type=number] {
+  -moz-appearance: textfield;
+}
+
+.number-input-wrapper .unit-badge {
+  position: absolute;
+  right: 14px;
+  font-size: 12px;
+  color: var(--accent-color);
+  font-weight: 700;
+  pointer-events: none;
+  background: rgba(0, 0, 0, 0.15);
+  padding: 2px 6px;
+  border-radius: 4px;
 }
 
 /* 单选框按钮美化 */
@@ -296,6 +322,115 @@ body {
 
 .toast-icon {
   filter: drop-shadow(0 0 4px var(--accent-color));
+}
+
+/* 两栏布局 */
+.form-row {
+  display: flex;
+  gap: 15px;
+  margin-bottom: 15px;
+}
+
+.half-width {
+  flex: 1;
+  margin-bottom: 0 !important;
+}
+
+/* 复选框美化 */
+.checkbox-group {
+  margin-bottom: 18px;
+}
+
+.checkbox-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--text-secondary);
+  user-select: none;
+  transition: var(--transition-smooth);
+}
+
+.checkbox-label:hover {
+  color: var(--text-primary);
+}
+
+.checkbox-label input[type="checkbox"] {
+  display: none;
+}
+
+.checkbox-custom {
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--glass-border);
+  border-radius: 4px;
+  display: inline-block;
+  position: relative;
+  transition: var(--transition-smooth);
+  background: var(--glass-input-bg);
+}
+
+.checkbox-label input[type="checkbox"]:checked + .checkbox-custom {
+  border-color: var(--accent-color);
+  background: var(--accent-color);
+  box-shadow: 0 0 8px var(--accent-glow);
+}
+
+.checkbox-label input[type="checkbox"]:checked + .checkbox-custom::after {
+  content: '✓';
+  color: white;
+  font-size: 11px;
+  font-weight: bold;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+
+/* 下拉菜单选择框美化 */
+.select-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+  background: var(--glass-input-bg);
+  border: 1px solid var(--glass-border);
+  border-radius: 10px;
+  transition: var(--transition-smooth);
+  width: 100%;
+}
+
+.select-wrapper:hover {
+  border-color: rgba(255, 255, 255, 0.15);
+}
+
+.select-wrapper select {
+  width: 100%;
+  padding: 10px 30px 10px 14px;
+  background: transparent;
+  border: none;
+  color: var(--text-primary);
+  font-family: var(--font-primary);
+  font-size: 14px;
+  font-weight: 500;
+  outline: none;
+  appearance: none; /* 移除默认箭头 */
+  cursor: pointer;
+}
+
+/* 添加自定义的下拉小三角 */
+.select-wrapper::after {
+  content: '▾';
+  position: absolute;
+  right: 14px;
+  font-size: 14px;
+  color: var(--text-secondary);
+  pointer-events: none;
+}
+
+.select-wrapper:focus-within {
+  border-color: var(--accent-color);
+  box-shadow: 0 0 12px var(--accent-glow);
 }
 
 /* 页脚 */

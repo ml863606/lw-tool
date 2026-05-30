@@ -38,55 +38,141 @@
           
           <!-- 参数设置表单 -->
           <div class="form-group">
-            <label for="top-border-width">
-              <span>顶线磅数 (Top Border)</span>
-              <span class="val-badge" id="val-top">1.5 pt</span>
-            </label>
-            <div class="range-input">
-              <input type="range" id="top-border-width" min="0.25" max="6.0" step="0.25" value="1.5" />
+            <label for="top-border-width">顶线磅数 (Top Border)</label>
+            <div class="number-input-wrapper">
+              <input type="number" id="top-border-width" min="0.25" max="6.0" step="0.25" value="1.50" />
+              <span class="unit-badge">pt</span>
             </div>
           </div>
 
           <div class="form-group">
-            <label for="bottom-border-width">
-              <span>底线磅数 (Bottom Border)</span>
-              <span class="val-badge" id="val-bottom">1.5 pt</span>
-            </label>
-            <div class="range-input">
-              <input type="range" id="bottom-border-width" min="0.25" max="6.0" step="0.25" value="1.5" />
+            <label for="header-border-width">表头底线磅数 (Header Bottom)</label>
+            <div class="number-input-wrapper">
+              <input type="number" id="header-border-width" min="0.25" max="6.0" step="0.25" value="0.75" />
+              <span class="unit-badge">pt</span>
             </div>
           </div>
 
           <div class="form-group">
-            <label for="header-border-width">
-              <span>表头底线磅数 (Header Bottom)</span>
-              <span class="val-badge" id="val-header">0.75 pt</span>
-            </label>
-            <div class="range-input">
-              <input type="range" id="header-border-width" min="0.25" max="6.0" step="0.25" value="0.75" />
+            <label for="bottom-border-width">底线磅数 (Bottom Border)</label>
+            <div class="number-input-wrapper">
+              <input type="number" id="bottom-border-width" min="0.25" max="6.0" step="0.25" value="1.50" />
+              <span class="unit-badge">pt</span>
             </div>
           </div>
 
           <!-- 应用范围选择 -->
+          <!-- 动作按钮 -->
+          <button id="btn-apply-threeline" class="primary-btn">
+            <span class="btn-text">一键生成三线表</span>
+            <span class="btn-glow"></span>
+          </button>
+        </div>
+      </section>
+
+      <!-- 模块二：图片一键排版 -->
+      <section class="card active" id="sec-image">
+        <div class="card-header">
+          <span class="icon">🖼️</span>
+          <h2>一键设置图片</h2>
+        </div>
+        
+        <div class="card-body">
+          <p class="card-desc">自动调整全文图片尺寸并规范排版，包含对齐方式、图题字体、字号、粗体与上下行距。</p>
+          
+          <!-- 尺寸设置 -->
+          <div class="form-row">
+            <div class="form-group half-width">
+              <label for="img-width">宽度 (cm)</label>
+              <div class="number-input-wrapper">
+                <input type="number" id="img-width" min="1.0" max="30.0" step="0.5" value="10.0" />
+                <span class="unit-badge">cm</span>
+              </div>
+            </div>
+            
+            <div class="form-group half-width">
+              <label for="img-height">高度 (cm)</label>
+              <div class="number-input-wrapper">
+                <input type="number" id="img-height" min="1.0" max="30.0" step="0.5" value="7.5" />
+                <span class="unit-badge">cm</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 锁定纵横比复选框 -->
+          <div class="form-group checkbox-group">
+            <label class="checkbox-label">
+              <input type="checkbox" id="img-lock-ratio" checked />
+              <span class="checkbox-custom"></span>
+              <span>锁定比例缩放 (防止变形)</span>
+            </label>
+          </div>
+
+          <!-- 字体与字号设置 -->
+          <div class="form-row">
+            <div class="form-group half-width">
+              <label for="img-font-name">图题字体</label>
+              <div class="number-input-wrapper">
+                <input type="text" id="img-font-name" value="宋体" style="padding-right: 14px;" />
+              </div>
+            </div>
+            
+            <div class="form-group half-width">
+              <label for="img-font-size">图题字号</label>
+              <div class="select-wrapper">
+                <select id="img-font-size">
+                  <option value="10.5" selected>五号 (10.5pt)</option>
+                  <option value="9.0">小五号 (9pt)</option>
+                  <option value="12.0">小四 (12pt)</option>
+                  <option value="14.0">四号 (14pt)</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- 是否加粗 -->
+          <div class="form-group checkbox-group">
+            <label class="checkbox-label">
+              <input type="checkbox" id="img-bold" />
+              <span class="checkbox-custom"></span>
+              <span>图题文字加粗</span>
+            </label>
+          </div>
+
+          <!-- 位置对齐 -->
           <div class="form-group">
-            <label>应用范围</label>
-            <div class="radio-group">
-              <label class="radio-label">
-                <input type="radio" name="apply-scope" value="selection" checked />
-                <span class="radio-custom"></span>
-                <span>当前选中表格</span>
-              </label>
-              <label class="radio-label">
-                <input type="radio" name="apply-scope" value="all" />
-                <span class="radio-custom"></span>
-                <span>全文所有表格</span>
-              </label>
+            <label for="img-align">对齐位置</label>
+            <div class="select-wrapper">
+              <select id="img-align">
+                <option value="Centered" selected>居中对齐</option>
+                <option value="Left">左对齐</option>
+                <option value="Right">右对齐</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- 距离上下行距 -->
+          <div class="form-row">
+            <div class="form-group half-width">
+              <label for="img-space-before">图片上方距</label>
+              <div class="number-input-wrapper">
+                <input type="number" id="img-space-before" min="0.0" max="10.0" step="0.1" value="0.5" />
+                <span class="unit-badge">行</span>
+              </div>
+            </div>
+            
+            <div class="form-group half-width">
+              <label for="img-space-after">图题下方距</label>
+              <div class="number-input-wrapper">
+                <input type="number" id="img-space-after" min="0.0" max="10.0" step="0.1" value="0.5" />
+                <span class="unit-badge">行</span>
+              </div>
             </div>
           </div>
 
           <!-- 动作按钮 -->
-          <button id="btn-apply-threeline" class="primary-btn">
-            <span class="btn-text">一键生成三线表</span>
+          <button id="btn-apply-images" class="primary-btn" style="margin-top: 10px;">
+            <span class="btn-text">一键设置图片</span>
             <span class="btn-glow"></span>
           </button>
         </div>
