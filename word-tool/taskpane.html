@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+  <title>论文排版助手</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <!-- 引入 Office.js SDK -->
+  <script type="text/javascript" src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+  <!-- 引入现代字体 Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&family=Noto+Sans+SC:wght@300;400;700&display=swap" rel="stylesheet">
+  <!-- 引入自定义样式 -->
+  <link rel="stylesheet" type="text/css" href="taskpane.css" />
+</head>
+<body>
+  <div class="glass-container">
+    <!-- 头部 LOGO 与标题 -->
+    <header class="app-header">
+      <div class="logo-area">
+        <div class="logo-icon">📊</div>
+        <h1>论文排版助手</h1>
+      </div>
+      <p class="tagline">学术级论文排版一键智能优化</p>
+    </header>
+
+    <main class="app-content">
+      <!-- 模块一：三线表格式化 -->
+      <section class="card active" id="sec-threeline">
+        <div class="card-header">
+          <span class="icon">📐</span>
+          <h2>一键三线表</h2>
+        </div>
+        
+        <div class="card-body">
+          <p class="card-desc">自动清除表格所有竖线与水平内线，并设置符合学术规范的顶底粗线与表头细线。</p>
+          
+          <!-- 参数设置表单 -->
+          <div class="form-group">
+            <label for="top-border-width">
+              <span>顶线磅数 (Top Border)</span>
+              <span class="val-badge" id="val-top">1.5 pt</span>
+            </label>
+            <div class="range-input">
+              <input type="range" id="top-border-width" min="0.25" max="6.0" step="0.25" value="1.5" />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="bottom-border-width">
+              <span>底线磅数 (Bottom Border)</span>
+              <span class="val-badge" id="val-bottom">1.5 pt</span>
+            </label>
+            <div class="range-input">
+              <input type="range" id="bottom-border-width" min="0.25" max="6.0" step="0.25" value="1.5" />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="header-border-width">
+              <span>表头底线磅数 (Header Bottom)</span>
+              <span class="val-badge" id="val-header">0.75 pt</span>
+            </label>
+            <div class="range-input">
+              <input type="range" id="header-border-width" min="0.25" max="6.0" step="0.25" value="0.75" />
+            </div>
+          </div>
+
+          <!-- 应用范围选择 -->
+          <div class="form-group">
+            <label>应用范围</label>
+            <div class="radio-group">
+              <label class="radio-label">
+                <input type="radio" name="apply-scope" value="selection" checked />
+                <span class="radio-custom"></span>
+                <span>当前选中表格</span>
+              </label>
+              <label class="radio-label">
+                <input type="radio" name="apply-scope" value="all" />
+                <span class="radio-custom"></span>
+                <span>全文所有表格</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- 动作按钮 -->
+          <button id="btn-apply-threeline" class="primary-btn">
+            <span class="btn-text">一键生成三线表</span>
+            <span class="btn-glow"></span>
+          </button>
+        </div>
+      </section>
+
+      <!-- 提示状态区域 -->
+      <div id="status-toast" class="toast hidden">
+        <span class="toast-icon">✨</span>
+        <span id="status-message" class="toast-text">格式化成功!</span>
+      </div>
+    </main>
+
+    <footer class="app-footer">
+      <p>Word 论文排版插件 v1.0.0</p>
+    </footer>
+  </div>
+
+  <!-- 引入主逻辑脚本 -->
+  <script type="text/javascript" src="taskpane.js"></script>
+</body>
+</html>
