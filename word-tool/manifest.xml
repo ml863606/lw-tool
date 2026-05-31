@@ -45,7 +45,7 @@
                   <bt:Image size="32" resid="icon-32" />
                   <bt:Image size="80" resid="icon-80" />
                 </Icon>
-                <!-- 按钮：打开排版面板 -->
+                <!-- 按钮1：打开排版面板 -->
                 <Control xsi:type="Button" id="ShowTaskpaneButton">
                   <Label resid="ButtonLabel" />
                   <Supertip>
@@ -59,6 +59,54 @@
                   </Icon>
                   <Action xsi:type="ShowTaskpane">
                     <SourceLocation resid="TaskpaneUrl" />
+                  </Action>
+                </Control>
+                <!-- 按钮2：打开表格排版面板 -->
+                <Control xsi:type="Button" id="ShowTablePaneButton">
+                  <Label resid="TableButtonLabel" />
+                  <Supertip>
+                    <Title resid="TableButtonTitle" />
+                    <Description resid="TableButtonDesc" />
+                  </Supertip>
+                  <Icon>
+                    <bt:Image size="16" resid="icon-16" />
+                    <bt:Image size="32" resid="icon-32" />
+                    <bt:Image size="80" resid="icon-80" />
+                  </Icon>
+                  <Action xsi:type="ShowTaskpane">
+                    <SourceLocation resid="TaskpaneUrlTable" />
+                  </Action>
+                </Control>
+                <!-- 按钮3：打开图片排版面板 -->
+                <Control xsi:type="Button" id="ShowImagePaneButton">
+                  <Label resid="ImageButtonLabel" />
+                  <Supertip>
+                    <Title resid="ImageButtonTitle" />
+                    <Description resid="ImageButtonDesc" />
+                  </Supertip>
+                  <Icon>
+                    <bt:Image size="16" resid="icon-16" />
+                    <bt:Image size="32" resid="icon-32" />
+                    <bt:Image size="80" resid="icon-80" />
+                  </Icon>
+                  <Action xsi:type="ShowTaskpane">
+                    <SourceLocation resid="TaskpaneUrlImage" />
+                  </Action>
+                </Control>
+                <!-- 按钮4：打开代码高亮面板 -->
+                <Control xsi:type="Button" id="ShowCodePaneButton">
+                  <Label resid="CodeButtonLabel" />
+                  <Supertip>
+                    <Title resid="CodeButtonTitle" />
+                    <Description resid="CodeButtonDesc" />
+                  </Supertip>
+                  <Icon>
+                    <bt:Image size="16" resid="icon-16" />
+                    <bt:Image size="32" resid="icon-32" />
+                    <bt:Image size="80" resid="icon-80" />
+                  </Icon>
+                  <Action xsi:type="ShowTaskpane">
+                    <SourceLocation resid="TaskpaneUrlCode" />
                   </Action>
                 </Control>
               </Group>
@@ -77,15 +125,27 @@
       </bt:Images>
       <bt:Urls>
         <bt:Url id="TaskpaneUrl" DefaultValue="https://localhost:3005/taskpane.html" />
+        <bt:Url id="TaskpaneUrlTable" DefaultValue="https://localhost:3005/taskpane.html?feature=table" />
+        <bt:Url id="TaskpaneUrlImage" DefaultValue="https://localhost:3005/taskpane.html?feature=image" />
+        <bt:Url id="TaskpaneUrlCode" DefaultValue="https://localhost:3005/taskpane.html?feature=code" />
       </bt:Urls>
       <bt:ShortStrings>
         <bt:String id="TabLabel" DefaultValue="论文排版" />
         <bt:String id="GroupLabel" DefaultValue="排版工具" />
         <bt:String id="ButtonLabel" DefaultValue="排版面板" />
         <bt:String id="ButtonTitle" DefaultValue="排版侧边栏" />
+        <bt:String id="TableButtonLabel" DefaultValue="表格排版" />
+        <bt:String id="TableButtonTitle" DefaultValue="表格排版" />
+        <bt:String id="ImageButtonLabel" DefaultValue="图片排版" />
+        <bt:String id="ImageButtonTitle" DefaultValue="图片排版" />
+        <bt:String id="CodeButtonLabel" DefaultValue="代码高亮" />
+        <bt:String id="CodeButtonTitle" DefaultValue="代码高亮" />
       </bt:ShortStrings>
       <bt:LongStrings>
         <bt:String id="ButtonDesc" DefaultValue="打开论文排版助手侧边栏，进行三线表、标题与图片调整。" />
+        <bt:String id="TableButtonDesc" DefaultValue="打开表格排版面板，进行一键三线表设置。" />
+        <bt:String id="ImageButtonDesc" DefaultValue="打开图片排版面板，批量调整图片尺寸与图题样式。" />
+        <bt:String id="CodeButtonDesc" DefaultValue="打开代码高亮面板，一键为论文插入美化的排版代码块。" />
       </bt:LongStrings>
     </Resources>
   </VersionOverrides>

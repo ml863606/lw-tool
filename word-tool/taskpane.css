@@ -1,5 +1,6 @@
 @import "./features/table/table.css";
 @import "./features/image/image.css";
+@import "./features/code/code.css";
 
 /* 基础变量与主题 */
 :root {
@@ -97,6 +98,7 @@ body {
 
 /* 卡片样式 (三线表模块) */
 .card {
+  display: none;
   background: var(--glass-card-bg);
   border: 1px solid var(--glass-card-border);
   border-radius: 16px;
@@ -105,6 +107,10 @@ body {
   transition: var(--transition-smooth);
   position: relative;
   overflow: hidden;
+}
+
+.card.active {
+  display: block;
 }
 
 .card:hover {

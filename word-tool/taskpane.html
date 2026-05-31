@@ -178,6 +178,90 @@
         </div>
       </section>
 
+      <!-- 模块三：代码一键高亮 -->
+      <section class="card active" id="sec-code">
+        <div class="card-header">
+          <span class="icon">💻</span>
+          <h2>一键代码高亮</h2>
+        </div>
+        
+        <div class="card-body">
+          <p class="card-desc">自动高亮并格式化 Word 文档中的代码，让论文代码段规范、美观并带框呈现。</p>
+          
+          <!-- 动作按钮行 -->
+          <div class="button-row">
+            <button id="btn-read-code" class="action-btn-outline">载入并高亮</button>
+            <button id="btn-replace-code" class="action-btn-outline">替换原文</button>
+          </div>
+
+          <!-- 切换语言行 -->
+          <div class="lang-row">
+            <span class="lang-label">切换编程语言</span>
+            <div class="select-wrapper lang-select-wrapper">
+              <select id="code-lang">
+                <option value="auto">自动 / 其它</option>
+                <option value="javascript">javascript</option>
+                <option value="java">java</option>
+                <option value="python" selected>python</option>
+                <option value="cpp">cpp</option>
+                <option value="sql">sql</option>
+                <option value="html">html/xml</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- 代码编辑与高级设置 (折叠区) -->
+          <details class="code-details" open>
+            <summary class="details-summary">📝 编辑代码与高级设置</summary>
+            
+            <!-- 代码编辑文本框 -->
+            <div class="form-group" style="margin-top: 10px;">
+              <label for="code-input">代码编辑</label>
+              <textarea id="code-input" placeholder="在文档中选中代码后点击「载入并高亮」，或直接在此处输入/粘贴代码..."></textarea>
+            </div>
+
+            <!-- 字体大小与主题设置 -->
+            <div class="form-row">
+              <div class="form-group half-width">
+                <label for="code-theme">高亮主题</label>
+                <div class="select-wrapper">
+                  <select id="code-theme">
+                    <option value="light" selected>GitHub (浅色)</option>
+                    <option value="dark">Monokai (深色)</option>
+                  </select>
+                </div>
+              </div>
+              
+              <div class="form-group half-width">
+                <label for="code-font-size">代码字号</label>
+                <div class="select-wrapper">
+                  <select id="code-font-size">
+                    <option value="9.0">小五号 (9pt)</option>
+                    <option value="10.0">五号 (10pt)</option>
+                    <option value="10.5" selected>10.5pt (推荐)</option>
+                    <option value="12.0">小四 (12pt)</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div class="form-group checkbox-group" style="margin-bottom: 5px;">
+              <label class="checkbox-label">
+                <input type="checkbox" id="code-border-bg" checked />
+                <span class="checkbox-custom"></span>
+                <span>包含左侧行号与底色边框</span>
+              </label>
+            </div>
+          </details>
+
+          <!-- 效果预览区域 -->
+          <div class="preview-title">
+            <span>✨ 实时排版效果预览</span>
+          </div>
+          <div id="code-preview"></div>
+        </div>
+      </section>
+
       <!-- 提示状态区域 -->
       <div id="status-toast" class="toast hidden">
         <span class="toast-icon">✨</span>
