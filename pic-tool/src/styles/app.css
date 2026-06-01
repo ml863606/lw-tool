@@ -376,6 +376,14 @@ body,
   background: #ffffff;
 }
 
+.usecase-canvas-panel .react-flow__node:not(.react-flow__node-actor) .react-flow__handle-left {
+  left: 12px !important;
+}
+
+.usecase-canvas-panel .react-flow__node:not(.react-flow__node-actor) .react-flow__handle-right {
+  right: 12px !important;
+}
+
 .usecase-actor-node {
   width: 100%;
   height: 100%;

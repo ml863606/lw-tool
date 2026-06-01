@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { toPng } from "html-to-image";
 import {
   Controls,
@@ -32,7 +32,7 @@ type EllipseSize = {
 const MODULE_MIN_SIZE: EllipseSize = { width: 100, height: 40 };
 const MODULE_MAX_SIZE: EllipseSize = { width: 320, height: 160 };
 const FUNCTION_MIN_SIZE: EllipseSize = { width: 80, height: 20 };
-const SIZE_GAP = 20;
+const SIZE_GAP = 5;
 
 const clamp = (value: number, min: number, max: number): number => Math.min(max, Math.max(min, value));
 
@@ -470,18 +470,14 @@ export const UseCaseGenerator = () => {
   const [actorHandleOffset, setActorHandleOffset] = useState(40);
   const nodeTypes = { actor: ActorNode };
 
-  const normalizedSizes = useMemo(
-    () => normalizeEllipseSizes(moduleEllipseSize, functionEllipseSize),
-    [functionEllipseSize, moduleEllipseSize]
-  );
-
   const renderPreview = useCallback(
     (text: string) => {
       const parsed = parseUseCaseInput(text);
+      const { moduleSize, functionSize } = normalizeEllipseSizes(moduleEllipseSize, functionEllipseSize);
       const graph = buildUseCaseGraph(
         parsed,
-        normalizedSizes.moduleSize,
-        normalizedSizes.functionSize,
+        moduleSize,
+        functionSize,
         functionGap,
         unifiedFunctionWidth,
         actorIconStyle,
@@ -496,7 +492,7 @@ export const UseCaseGenerator = () => {
       setEdges(graph.edges);
       setErrorMessage("");
     },
-    [normalizedSizes.functionSize, normalizedSizes.moduleSize, functionGap, unifiedFunctionWidth, actorIconStyle, fontFamily, fontSize, actorHandleOffset, usecaseGap, showFunctions]
+    [moduleEllipseSize, functionEllipseSize, functionGap, unifiedFunctionWidth, actorIconStyle, fontFamily, fontSize, actorHandleOffset, usecaseGap, showFunctions]
   );
 
   const handleGenerate = () => {
@@ -509,12 +505,14 @@ export const UseCaseGenerator = () => {
 
   const handleBeautyLayout = () => {
     setModuleEllipseSize({ width: 188, height: 88 });
+    setFunctionEllipseSize({ width: 122, height: 33 });
     setUsecaseGap(180);
     setActorHandleOffset(40);
   };
 
   const handleCompactLayout = () => {
     setModuleEllipseSize({ width: 120, height: 40 });
+    setFunctionEllipseSize({ width: 80, height: 25 });
     setUsecaseGap(60);
     setActorHandleOffset(20);
   };
@@ -546,7 +544,20 @@ export const UseCaseGenerator = () => {
     return () => {
       window.clearTimeout(timer);
     };
-  }, [inputText, renderPreview]);
+  }, [
+    inputText,
+    renderPreview,
+    moduleEllipseSize,
+    functionEllipseSize,
+    functionGap,
+    usecaseGap,
+    unifiedFunctionWidth,
+    showFunctions,
+    actorIconStyle,
+    fontFamily,
+    fontSize,
+    actorHandleOffset
+  ]);
 
   const handleExportPng = useCallback(async () => {
     const target = document.getElementById("usecase-export-target");
@@ -602,157 +613,177 @@ export const UseCaseGenerator = () => {
             onChange={(event) => setInputText(event.target.value)}
             spellCheck={false}
           />
-          <div className="usecase-size-grid" style={{ display: "flex", flexDirection: "column", gap: "10px", marginTop: "12px" }}>
-            <label style={{ display: "grid", gridTemplateColumns: "100px 1fr 30px", alignItems: "center", gap: "8px", fontSize: "12px" }}>
-              <span>模块椭圆宽</span>
-              <input
-                type="number"
-                list="uc-module-width-presets"
-                value={moduleEllipseSize.width || ""}
-                onChange={(event) =>
-                  setModuleEllipseSize((prev) => ({ ...prev, width: event.target.value === "" ? 0 : Number(event.target.value) }))
-                }
-                style={{ width: "100%", padding: "4px 8px", borderRadius: "4px", border: "1px solid #d1d5db", boxSizing: "border-box" }}
-              />
-              <span style={{ color: "#4b5563" }}>px</span>
-            </label>
-            <label style={{ display: "grid", gridTemplateColumns: "100px 1fr 30px", alignItems: "center", gap: "8px", fontSize: "12px" }}>
-              <span>模块椭圆高</span>
-              <input
-                type="number"
-                list="uc-module-height-presets"
-                value={moduleEllipseSize.height || ""}
-                onChange={(event) =>
-                  setModuleEllipseSize((prev) => ({ ...prev, height: event.target.value === "" ? 0 : Number(event.target.value) }))
-                }
-                style={{ width: "100%", padding: "4px 8px", borderRadius: "4px", border: "1px solid #d1d5db", boxSizing: "border-box" }}
-              />
-              <span style={{ color: "#4b5563" }}>px</span>
-            </label>
-            <label style={{ display: "grid", gridTemplateColumns: "100px 1fr 30px", alignItems: "center", gap: "8px", fontSize: "12px" }}>
-              <span>用例纵向间隔</span>
-              <input
-                type="number"
-                value={usecaseGap}
-                onChange={(event) => setUsecaseGap(event.target.value === "" ? 0 : Number(event.target.value))}
-                style={{ width: "100%", padding: "4px 8px", borderRadius: "4px", border: "1px solid #d1d5db", boxSizing: "border-box" }}
-              />
-              <span style={{ color: "#4b5563" }}>px</span>
-            </label>
-            <label className="checkbox-label" style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "12px", cursor: "pointer", marginTop: "4px" }}>
-              <input
-                type="checkbox"
-                checked={showFunctions}
-                onChange={(event) => setShowFunctions(event.target.checked)}
-                style={{ width: "16px", height: "16px", cursor: "pointer" }}
-              />
-              <span>显示功能节点</span>
-            </label>
-            {showFunctions && (
-              <>
-                <label style={{ display: "grid", gridTemplateColumns: "100px 1fr 30px", alignItems: "center", gap: "8px", fontSize: "12px" }}>
-                  <span>功能项间隔</span>
+          <div style={{ display: "flex", flexDirection: "column", gap: "12px", marginTop: "12px" }}>
+            {/* 1. 字体与大小 */}
+            <div className="style-panel" style={{ marginTop: "0", paddingTop: "0", borderTop: "none" }}>
+              <h3 style={{ margin: "0 0 8px", fontSize: "14px", fontWeight: 600 }}>字体设置</h3>
+              <div style={{ display: "flex", gap: "12px", width: "100%" }}>
+                <label style={{ display: "flex", flexDirection: "column", flex: 1, gap: "4px", fontSize: "12px" }}>
+                  <span style={{ color: "#4b5563" }}>默认字体</span>
+                  <select
+                    value={fontFamily}
+                    onChange={(event) => setFontFamily(event.target.value)}
+                    style={{ width: "100%", padding: "4px 8px", borderRadius: "4px", border: "1px solid #d1d5db", minHeight: "30px", boxSizing: "border-box" }}
+                  >
+                    <option value="SimSun">宋体 (SimSun)</option>
+                    <option value="SimHei">黑体 (SimHei)</option>
+                    <option value="Microsoft YaHei">微软雅黑 (YaHei)</option>
+                  </select>
+                </label>
+                <label style={{ display: "flex", flexDirection: "column", flex: 1, gap: "4px", fontSize: "12px" }}>
+                  <span style={{ color: "#4b5563" }}>字体大小</span>
+                  <select
+                    value={fontSize}
+                    onChange={(event) => setFontSize(Number(event.target.value))}
+                    style={{ width: "100%", padding: "4px 8px", borderRadius: "4px", border: "1px solid #d1d5db", minHeight: "30px", boxSizing: "border-box" }}
+                  >
+                    <option value={22}>三号 (22px)</option>
+                    <option value={20}>小三 (20px)</option>
+                    <option value={18}>四号 (18px)</option>
+                    <option value={16}>小四 (16px)</option>
+                    <option value={14}>五号 (14px)</option>
+                  </select>
+                </label>
+              </div>
+            </div>
+
+            {/* 2. 参与者设置 */}
+            <div className="style-panel">
+              <h3 style={{ margin: "0 0 8px", fontSize: "14px", fontWeight: 600 }}>参与者设置</h3>
+              <div style={{ display: "flex", gap: "12px", width: "100%" }}>
+                <label style={{ display: "flex", flexDirection: "column", flex: 1, gap: "4px", fontSize: "12px" }}>
+                  <span style={{ color: "#4b5563" }}>参与者图标</span>
+                  <select
+                    value={actorIconStyle}
+                    onChange={(event) => setActorIconStyle(event.target.value as "drawio" | "visio")}
+                    style={{ width: "100%", padding: "4px 8px", borderRadius: "4px", border: "1px solid #d1d5db", minHeight: "30px", boxSizing: "border-box" }}
+                  >
+                    <option value="drawio">Draw.io 风格</option>
+                    <option value="visio">Visio 风格</option>
+                  </select>
+                </label>
+                <label style={{ display: "flex", flexDirection: "column", flex: 1, gap: "4px", fontSize: "12px" }}>
+                  <span style={{ color: "#4b5563" }}>连接点位置 (px)</span>
                   <input
                     type="number"
-                    list="uc-gap-presets"
-                    value={functionGap}
-                    onChange={(event) => setFunctionGap(event.target.value === "" ? 0 : Number(event.target.value))}
+                    list="uc-offset-presets"
+                    value={actorHandleOffset}
+                    onChange={(event) => setActorHandleOffset(event.target.value === "" ? 0 : Number(event.target.value))}
+                    style={{ width: "100%", padding: "4px 8px", borderRadius: "4px", border: "1px solid #d1d5db", minHeight: "30px", boxSizing: "border-box" }}
+                  />
+                </label>
+              </div>
+            </div>
+
+            {/* 3. 模块设置 */}
+            <div className="style-panel">
+              <h3 style={{ margin: "0 0 8px", fontSize: "14px", fontWeight: 600 }}>模块与布局</h3>
+              <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+                <label style={{ display: "grid", gridTemplateColumns: "100px 1fr 30px", alignItems: "center", gap: "8px", fontSize: "12px" }}>
+                  <span style={{ color: "#4b5563" }}>模块椭圆宽</span>
+                  <input
+                    type="number"
+                    list="uc-module-width-presets"
+                    value={moduleEllipseSize.width || ""}
+                    onChange={(event) =>
+                      setModuleEllipseSize((prev) => ({ ...prev, width: event.target.value === "" ? 0 : Number(event.target.value) }))
+                    }
                     style={{ width: "100%", padding: "4px 8px", borderRadius: "4px", border: "1px solid #d1d5db", boxSizing: "border-box" }}
                   />
                   <span style={{ color: "#4b5563" }}>px</span>
                 </label>
-                <label className="checkbox-label" style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "12px", cursor: "pointer", marginTop: "4px" }}>
+                <label style={{ display: "grid", gridTemplateColumns: "100px 1fr 30px", alignItems: "center", gap: "8px", fontSize: "12px" }}>
+                  <span style={{ color: "#4b5563" }}>模块椭圆高</span>
+                  <input
+                    type="number"
+                    list="uc-module-height-presets"
+                    value={moduleEllipseSize.height || ""}
+                    onChange={(event) =>
+                      setModuleEllipseSize((prev) => ({ ...prev, height: event.target.value === "" ? 0 : Number(event.target.value) }))
+                    }
+                    style={{ width: "100%", padding: "4px 8px", borderRadius: "4px", border: "1px solid #d1d5db", boxSizing: "border-box" }}
+                  />
+                  <span style={{ color: "#4b5563" }}>px</span>
+                </label>
+                <label style={{ display: "grid", gridTemplateColumns: "100px 1fr 30px", alignItems: "center", gap: "8px", fontSize: "12px" }}>
+                  <span style={{ color: "#4b5563" }}>用例纵向间隔</span>
+                  <input
+                    type="number"
+                    value={usecaseGap}
+                    onChange={(event) => setUsecaseGap(event.target.value === "" ? 0 : Number(event.target.value))}
+                    style={{ width: "100%", padding: "4px 8px", borderRadius: "4px", border: "1px solid #d1d5db", boxSizing: "border-box" }}
+                  />
+                  <span style={{ color: "#4b5563" }}>px</span>
+                </label>
+              </div>
+            </div>
+
+            {/* 4. 功能节点设置 */}
+            <div className="style-panel">
+              <h3 style={{ margin: "0 0 8px", fontSize: "14px", fontWeight: 600 }}>功能节点设置</h3>
+              <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+                <label className="checkbox-label" style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "12px", cursor: "pointer", margin: "4px 0" }}>
                   <input
                     type="checkbox"
-                    checked={unifiedFunctionWidth}
-                    onChange={(event) => setUnifiedFunctionWidth(event.target.checked)}
+                    checked={showFunctions}
+                    onChange={(event) => setShowFunctions(event.target.checked)}
                     style={{ width: "16px", height: "16px", cursor: "pointer" }}
                   />
-                  <span>统一功能项宽度</span>
+                  <span style={{ color: "#4b5563" }}>显示功能节点</span>
                 </label>
-              </>
-            )}
-            <label style={{ display: "grid", gridTemplateColumns: "100px 1fr 30px", alignItems: "center", gap: "8px", fontSize: "12px" }}>
-              <span>参与者图标</span>
-              <select
-                value={actorIconStyle}
-                onChange={(event) => setActorIconStyle(event.target.value as "drawio" | "visio")}
-                style={{ width: "100%", padding: "4px 8px", borderRadius: "4px", border: "1px solid #d1d5db", minHeight: "30px", boxSizing: "border-box" }}
-              >
-                <option value="drawio">Draw.io 风格</option>
-                <option value="visio">Visio 风格</option>
-              </select>
-              <span />
-            </label>
-            <label style={{ display: "grid", gridTemplateColumns: "100px 1fr 30px", alignItems: "center", gap: "8px", fontSize: "12px" }}>
-              <span>连接点上下位置</span>
-              <input
-                type="number"
-                list="uc-offset-presets"
-                value={actorHandleOffset}
-                onChange={(event) => setActorHandleOffset(event.target.value === "" ? 0 : Number(event.target.value))}
-                style={{ width: "100%", padding: "4px 8px", borderRadius: "4px", border: "1px solid #d1d5db", boxSizing: "border-box" }}
-              />
-              <span style={{ color: "#4b5563" }}>px</span>
-            </label>
-            <label style={{ display: "grid", gridTemplateColumns: "100px 1fr 30px", alignItems: "center", gap: "8px", fontSize: "12px" }}>
-              <span>默认字体</span>
-              <select
-                value={fontFamily}
-                onChange={(event) => setFontFamily(event.target.value)}
-                style={{ width: "100%", padding: "4px 8px", borderRadius: "4px", border: "1px solid #d1d5db", minHeight: "30px", boxSizing: "border-box" }}
-              >
-                <option value="SimSun">宋体 (SimSun)</option>
-                <option value="SimHei">黑体 (SimHei)</option>
-                <option value="Microsoft YaHei">微软雅黑 (YaHei)</option>
-              </select>
-              <span />
-            </label>
-            <label style={{ display: "grid", gridTemplateColumns: "100px 1fr 30px", alignItems: "center", gap: "8px", fontSize: "12px" }}>
-              <span>字体大小</span>
-              <select
-                value={fontSize}
-                onChange={(event) => setFontSize(Number(event.target.value))}
-                style={{ width: "100%", padding: "4px 8px", borderRadius: "4px", border: "1px solid #d1d5db", minHeight: "30px", boxSizing: "border-box" }}
-              >
-                <option value={22}>三号 (22px)</option>
-                <option value={20}>小三 (20px)</option>
-                <option value={18}>四号 (18px)</option>
-                <option value={16}>小四 (16px)</option>
-                <option value={14}>五号 (14px)</option>
-              </select>
-              <span />
-            </label>
-            {showFunctions && (
-              <>
-                <label style={{ display: "grid", gridTemplateColumns: "100px 1fr 30px", alignItems: "center", gap: "8px", fontSize: "12px" }}>
-                  <span>功能点上限宽</span>
-                  <input
-                    type="number"
-                    list="uc-func-width-presets"
-                    value={functionEllipseSize.width || ""}
-                    onChange={(event) =>
-                      setFunctionEllipseSize((prev) => ({ ...prev, width: event.target.value === "" ? 0 : Number(event.target.value) }))
-                    }
-                    style={{ width: "100%", padding: "4px 8px", borderRadius: "4px", border: "1px solid #d1d5db", boxSizing: "border-box" }}
-                  />
-                  <span style={{ color: "#4b5563" }}>px</span>
-                </label>
-                <label style={{ display: "grid", gridTemplateColumns: "100px 1fr 30px", alignItems: "center", gap: "8px", fontSize: "12px" }}>
-                  <span>功能点上限高</span>
-                  <input
-                    type="number"
-                    list="uc-func-height-presets"
-                    value={functionEllipseSize.height || ""}
-                    onChange={(event) =>
-                      setFunctionEllipseSize((prev) => ({ ...prev, height: event.target.value === "" ? 0 : Number(event.target.value) }))
-                    }
-                    style={{ width: "100%", padding: "4px 8px", borderRadius: "4px", border: "1px solid #d1d5db", boxSizing: "border-box" }}
-                  />
-                  <span style={{ color: "#4b5563" }}>px</span>
-                </label>
-              </>
-            )}
+                
+                {showFunctions && (
+                  <>
+                    <label className="checkbox-label" style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "12px", cursor: "pointer", margin: "4px 0" }}>
+                      <input
+                        type="checkbox"
+                        checked={unifiedFunctionWidth}
+                        onChange={(event) => setUnifiedFunctionWidth(event.target.checked)}
+                        style={{ width: "16px", height: "16px", cursor: "pointer" }}
+                      />
+                      <span style={{ color: "#4b5563" }}>统一功能项宽度</span>
+                    </label>
+                    <label style={{ display: "grid", gridTemplateColumns: "100px 1fr 30px", alignItems: "center", gap: "8px", fontSize: "12px" }}>
+                      <span style={{ color: "#4b5563" }}>功能点上限宽</span>
+                      <input
+                        type="number"
+                        list="uc-func-width-presets"
+                        value={functionEllipseSize.width || ""}
+                        onChange={(event) =>
+                          setFunctionEllipseSize((prev) => ({ ...prev, width: event.target.value === "" ? 0 : Number(event.target.value) }))
+                        }
+                        style={{ width: "100%", padding: "4px 8px", borderRadius: "4px", border: "1px solid #d1d5db", boxSizing: "border-box" }}
+                      />
+                      <span style={{ color: "#4b5563" }}>px</span>
+                    </label>
+                    <label style={{ display: "grid", gridTemplateColumns: "100px 1fr 30px", alignItems: "center", gap: "8px", fontSize: "12px" }}>
+                      <span style={{ color: "#4b5563" }}>功能点上限高</span>
+                      <input
+                        type="number"
+                        list="uc-func-height-presets"
+                        value={functionEllipseSize.height || ""}
+                        onChange={(event) =>
+                          setFunctionEllipseSize((prev) => ({ ...prev, height: event.target.value === "" ? 0 : Number(event.target.value) }))
+                        }
+                        style={{ width: "100%", padding: "4px 8px", borderRadius: "4px", border: "1px solid #d1d5db", boxSizing: "border-box" }}
+                      />
+                      <span style={{ color: "#4b5563" }}>px</span>
+                    </label>
+                    <label style={{ display: "grid", gridTemplateColumns: "100px 1fr 30px", alignItems: "center", gap: "8px", fontSize: "12px" }}>
+                      <span style={{ color: "#4b5563" }}>功能项间隔</span>
+                      <input
+                        type="number"
+                        list="uc-gap-presets"
+                        value={functionGap}
+                        onChange={(event) => setFunctionGap(event.target.value === "" ? 0 : Number(event.target.value))}
+                        style={{ width: "100%", padding: "4px 8px", borderRadius: "4px", border: "1px solid #d1d5db", boxSizing: "border-box" }}
+                      />
+                      <span style={{ color: "#4b5563" }}>px</span>
+                    </label>
+                  </>
+                )}
+              </div>
+            </div>
           </div>
           <p className="usecase-tip">输入结构：actors[].modules[].functions[]；系统会自动生成 参与者-模块 关联线 和 模块-功能点 &lt;&lt;include&gt;&gt; 关系线。</p>
           <p className="usecase-tip">节点椭圆按文字自适应（不换行）；滑块控制椭圆尺寸上限；支持统一宽度设定。</p>
