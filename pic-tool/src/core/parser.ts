@@ -79,3 +79,44 @@ export const parseModuleTree = (input: string): ModuleTreeNode => {
 
   return transformToModuleTree(parsed);
 };
+
+export const filterCollapsedNodes = (
+  node: ModuleTreeNode,
+  collapsedPaths: string[],
+  currentPath: string = ""
+): ModuleTreeNode => {
+  const nodePath = currentPath ? `${currentPath}/${node.name}` : node.name;
+  if (collapsedPaths.includes(nodePath)) {
+    return {
+      ...node,
+      children: []
+    };
+  }
+  return {
+    ...node,
+    children: node.children?.map(child => filterCollapsedNodes(child, collapsedPaths, nodePath))
+  };
+};
+
+export const moduleTreeToJSON = (tree: ModuleTreeNode): string => {
+  const schema: InputSchema = {
+    sys_name: tree.name,
+    platform: (tree.children || []).map(p => {
+      return {
+        name: p.name,
+        module: (p.children || []).map(m => {
+          if (m.kind === "function" || !m.children) {
+            return m.name;
+          } else {
+            return {
+              name: m.name,
+              sub: (m.children || []).map(s => s.name)
+            };
+          }
+        })
+      };
+    })
+  };
+  return JSON.stringify(schema, null, 2);
+};
+

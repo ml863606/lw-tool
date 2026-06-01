@@ -332,6 +332,7 @@ const beautifyLayout = (
 
 export const App = () => {
   const [jsonText, setJsonText] = useState(defaultJson);
+  const [collapsedNodePaths, setCollapsedNodePaths] = useState<string[]>([]);
   const [nodes, setNodes] = useState<Node<NodeData>[]>([]);
   const [edges, setEdges] = useState<Edge[]>([]);
   const [errorMessage, setErrorMessage] = useState("");
@@ -345,7 +346,8 @@ export const App = () => {
 
     try {
       const tree = parseModuleTree(input);
-      const graph = treeToGraph(tree, style);
+      const filteredTree = tree;
+      const graph = treeToGraph(filteredTree, style);
       const layouted = await buildLayout(graph.nodes, graph.edges, style);
       const beautifiedNodes = beautifyLayout(layouted.nodes, layouted.edges, style);
       setNodes(beautifiedNodes);
@@ -374,6 +376,7 @@ export const App = () => {
   const handleReset = useCallback(() => {
     setJsonText(defaultJson);
     setNodeStyle(defaultNodeStyle);
+    setCollapsedNodePaths([]);
   }, []);
 
   const handleNodeStyleChange = useCallback(
@@ -487,6 +490,8 @@ export const App = () => {
               errorMessage={errorMessage}
               nodeStyle={nodeStyle}
               onNodeStyleChange={handleNodeStyleChange}
+              collapsedNodePaths={collapsedNodePaths}
+              onCollapsedNodePathsChange={setCollapsedNodePaths}
             />
             <DiagramCanvas
               nodes={nodes}

@@ -217,7 +217,9 @@ const buildUseCaseGraph = (
   fontSize: number,
   actorHandleOffset: number,
   usecaseGap: number,
-  showFunctions: boolean
+  showFunctions: boolean,
+  includeFontSize: number,
+  collapsedModuleIds: string[]
 ): { nodes: Node[]; edges: Edge[] } => {
   const nodes: Node[] = [];
   const edges: Edge[] = [];
@@ -270,6 +272,7 @@ const buildUseCaseGraph = (
   const moduleY = new Map<string, number>();
   const moduleEllipseSizeByName = new Map<string, EllipseSize>();
   const actorNodeIdByName = new Map<string, string>();
+  const functionY = new Map<string, Map<number, number>>();
 
   // Pre-calculate fixed width if needed
   let fixedWidth: number | undefined;
@@ -284,20 +287,56 @@ const buildUseCaseGraph = (
     fixedWidth = maxW;
   }
 
+  // Calculate sizes and Y-positions to avoid overlaps & crossing
+  let currentY = centerTop;
+  const funcStep = 80 + functionGap;
+
   centerUsecases.forEach((usecase, index) => {
     const nodeId = `module-${index}`;
-    const y = centerTop + index * centerGap;
+    const isCollapsed = collapsedModuleIds.includes(nodeId);
+    const hasVisibleFunctions = showFunctions && usecase.functions.length > 0 && !isCollapsed;
+
     const textAdaptiveModuleSize = calcAdaptiveEllipseSize(usecase.name, MODULE_MIN_SIZE, moduleSize);
     const adaptiveModuleSize = resolveEllipseSize(moduleSize, textAdaptiveModuleSize, MODULE_MIN_SIZE, moduleSize);
+    moduleEllipseSizeByName.set(usecase.name, adaptiveModuleSize);
+
+    if (hasVisibleFunctions) {
+      const n = usecase.functions.length;
+      const funcPositions = new Map<number, number>();
+      for (let j = 0; j < n; j++) {
+        funcPositions.set(j, currentY + j * funcStep);
+      }
+      functionY.set(usecase.name, funcPositions);
+
+      // Centered alignment: Align module node center vertically with the functions' center
+      const funcCenterY = currentY + ((n - 1) * funcStep) / 2;
+      const moduleHeight = adaptiveModuleSize.height;
+      const functionHeight = functionSize.height;
+      const moduleYVal = funcCenterY + (functionHeight - moduleHeight) / 2;
+      moduleY.set(usecase.name, moduleYVal);
+
+      // Spacing between different module groups: scale with usecaseGap (minimum 30px)
+      const groupGap = Math.max(30, usecaseGap * 0.5);
+      currentY = currentY + n * funcStep + groupGap;
+    } else {
+      // No functions, showFunctions is false, or collapsed
+      moduleY.set(usecase.name, currentY);
+      currentY += usecaseGap;
+    }
+  });
+
+  centerUsecases.forEach((usecase, index) => {
+    const nodeId = `module-${index}`;
+    const y = moduleY.get(usecase.name) ?? centerTop;
+    const adaptiveModuleSize = moduleEllipseSizeByName.get(usecase.name) ?? moduleSize;
+    const displayLabel = usecase.name;
 
     moduleNodeIdByName.set(usecase.name, nodeId);
-    moduleY.set(usecase.name, y);
-    moduleEllipseSizeByName.set(usecase.name, adaptiveModuleSize);
 
     nodes.push({
       id: nodeId,
       position: { x: centerX, y },
-      data: { label: usecase.name },
+      data: { label: displayLabel },
       sourcePosition: Position.Right,
       targetPosition: Position.Left,
       style: {
@@ -320,14 +359,16 @@ const buildUseCaseGraph = (
   });
 
   if (showFunctions) {
-    centerUsecases.forEach((module) => {
-      const parentY = moduleY.get(module.name) ?? centerTop;
-      const funcStep = 80 + functionGap;
-      const startOffset = ((module.functions.length - 1) * funcStep) / 2;
+    centerUsecases.forEach((module, index) => {
+      const nodeId = `module-${index}`;
+      const isCollapsed = collapsedModuleIds.includes(nodeId);
+      if (isCollapsed) return;
+
       const parentEllipseSize = moduleEllipseSizeByName.get(module.name) ?? moduleSize;
+      const funcPositions = functionY.get(module.name);
 
       module.functions.forEach((functionName, functionIndex) => {
-        const y = parentY - startOffset + functionIndex * funcStep;
+        const y = funcPositions?.get(functionIndex) ?? centerTop;
         const nodeId = `function-${module.name}-${functionIndex}`;
         const functionMaxByParent: EllipseSize = {
           width: Math.max(FUNCTION_MIN_SIZE.width, parentEllipseSize.width - SIZE_GAP),
@@ -382,7 +423,7 @@ const buildUseCaseGraph = (
             labelStyle: {
               fill: "#111827",
               fontStyle: "italic",
-              fontSize: fontSize,
+              fontSize: includeFontSize,
               fontFamily: fontFamily
             },
             style: {
@@ -455,6 +496,7 @@ const buildUseCaseGraph = (
 
 export const UseCaseGenerator = () => {
   const [inputText, setInputText] = useState(defaultUseCaseText);
+  const [editorTab, setEditorTab] = useState<"code" | "outline">("code");
   const [nodes, setNodes] = useState<Node[]>([]);
   const [edges, setEdges] = useState<Edge[]>([]);
   const [errorMessage, setErrorMessage] = useState("");
@@ -468,7 +510,98 @@ export const UseCaseGenerator = () => {
   const [fontFamily, setFontFamily] = useState("SimSun");
   const [fontSize, setFontSize] = useState(16);
   const [actorHandleOffset, setActorHandleOffset] = useState(40);
+  const [includeFontSize, setIncludeFontSize] = useState(12);
+  const [collapsedModuleIds, setCollapsedModuleIds] = useState<string[]>([]);
   const nodeTypes = { actor: ActorNode };
+
+  const renderOutline = () => {
+    let parsed: UseCaseInput;
+    try {
+      parsed = parseUseCaseInput(inputText);
+    } catch (error) {
+      return (
+        <div style={{ padding: "16px 8px", color: "#ef4444", fontSize: "13px", textAlign: "center" }}>
+          ⚠️ JSON 格式错误，请先检查并修正源码。<br />
+          <span style={{ fontSize: "11px", display: "inline-block", marginTop: "8px" }}>
+            {error instanceof Error ? error.message : "无效 JSON"}
+          </span>
+        </div>
+      );
+    }
+
+    // Get unique module names list to find index
+    const uniqueModules: string[] = [];
+    parsed.actors.forEach((actor) => {
+      actor.modules.forEach((mod) => {
+        const name = mod.name.trim();
+        if (name && !uniqueModules.includes(name)) {
+          uniqueModules.push(name);
+        }
+      });
+    });
+
+    return (
+      <div className="outline-tree-container">
+        <div className="outline-system-title">
+          🏢 系统: <span style={{ color: "#2563eb" }}>{parsed.system}</span>
+        </div>
+        <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+          {parsed.actors.map((actor, actorIdx) => (
+            <div key={actorIdx} className="outline-actor-item">
+              <div className="outline-actor-title">
+                <span>👤</span>
+                <span>参与者: {actor.name || `未命名参与者 ${actorIdx + 1}`}</span>
+              </div>
+              <div style={{ display: "flex", flexDirection: "column", gap: "6px", marginTop: "4px", paddingLeft: "10px" }}>
+                {actor.modules.map((module, modIdx) => {
+                  const modName = module.name.trim();
+                  const uniqueIdx = uniqueModules.indexOf(modName);
+                  const nodeId = uniqueIdx !== -1 ? `module-${uniqueIdx}` : `module-temp-${actorIdx}-${modIdx}`;
+                  const isCollapsed = collapsedModuleIds.includes(nodeId);
+                  const hasFunctions = module.functions.length > 0;
+
+                  return (
+                    <div key={modIdx} className="outline-module-item">
+                      <div
+                        onClick={() => {
+                          if (uniqueIdx !== -1) {
+                            setCollapsedModuleIds((prev) =>
+                              prev.includes(nodeId) ? prev.filter((id) => id !== nodeId) : [...prev, nodeId]
+                            );
+                          }
+                        }}
+                        className={`outline-module-header ${isCollapsed ? "collapsed" : "expanded"}`}
+                      >
+                        <span style={{ display: "inline-block", transform: isCollapsed ? "rotate(-90deg)" : "none", transition: "transform 0.15s" }}>
+                          ▼
+                        </span>
+                        <span>📦 模块: {modName || "未命名模块"}</span>
+                        {hasFunctions && (
+                          <span style={{ fontSize: "10px", color: isCollapsed ? "#991b1b" : "#1e3a8a", opacity: 0.6, marginLeft: "auto" }}>
+                            ({module.functions.length} 个功能点)
+                          </span>
+                        )}
+                      </div>
+                      {!isCollapsed && hasFunctions && (
+                        <div className="outline-function-list">
+                          {module.functions.map((func, funcIdx) => (
+                            <div key={funcIdx} className="outline-function-item">
+                              <span>📄</span>
+                              <span>{func.name || "未命名功能"}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  };
 
   const renderPreview = useCallback(
     (text: string) => {
@@ -485,14 +618,16 @@ export const UseCaseGenerator = () => {
         fontSize,
         actorHandleOffset,
         usecaseGap,
-        showFunctions
+        showFunctions,
+        includeFontSize,
+        collapsedModuleIds
       );
 
       setNodes(graph.nodes);
       setEdges(graph.edges);
       setErrorMessage("");
     },
-    [moduleEllipseSize, functionEllipseSize, functionGap, unifiedFunctionWidth, actorIconStyle, fontFamily, fontSize, actorHandleOffset, usecaseGap, showFunctions]
+    [moduleEllipseSize, functionEllipseSize, functionGap, unifiedFunctionWidth, actorIconStyle, fontFamily, fontSize, actorHandleOffset, usecaseGap, showFunctions, includeFontSize, collapsedModuleIds]
   );
 
   const handleGenerate = () => {
@@ -519,6 +654,7 @@ export const UseCaseGenerator = () => {
 
   const handleReset = () => {
     setInputText(defaultUseCaseText);
+    setEditorTab("code");
     setModuleEllipseSize({ width: 188, height: 88 });
     setFunctionEllipseSize({ width: 122, height: 33 });
     setFunctionGap(5);
@@ -529,7 +665,19 @@ export const UseCaseGenerator = () => {
     setFontFamily("SimSun");
     setFontSize(16);
     setActorHandleOffset(40);
+    setIncludeFontSize(12);
+    setCollapsedModuleIds([]);
     setErrorMessage("");
+  };
+
+  const handleFormatJson = () => {
+    try {
+      const parsed = JSON.parse(inputText);
+      setInputText(JSON.stringify(parsed, null, 2));
+      setErrorMessage("");
+    } catch {
+      setErrorMessage("JSON 格式错误，无法格式化");
+    }
   };
 
   useEffect(() => {
@@ -556,7 +704,9 @@ export const UseCaseGenerator = () => {
     actorIconStyle,
     fontFamily,
     fontSize,
-    actorHandleOffset
+    actorHandleOffset,
+    includeFontSize,
+    collapsedModuleIds
   ]);
 
   const handleExportPng = useCallback(async () => {
@@ -606,13 +756,75 @@ export const UseCaseGenerator = () => {
 
       <section className="workspace">
         <section className="input-panel">
-          <h2>约定化输入（JSON）</h2>
-          <textarea
-            className="code-input"
-            value={inputText}
-            onChange={(event) => setInputText(event.target.value)}
-            spellCheck={false}
-          />
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px" }}>
+            <h2 style={{ margin: 0, fontSize: "16px" }}>约定化输入（JSON）</h2>
+            {editorTab === "code" && (
+              <button
+                type="button"
+                onClick={handleFormatJson}
+                style={{
+                  border: "1px solid #d1d5db",
+                  background: "#f9fafb",
+                  padding: "2px 8px",
+                  borderRadius: "4px",
+                  fontSize: "12px",
+                  cursor: "pointer"
+                }}
+              >
+                格式化 JSON
+              </button>
+            )}
+          </div>
+
+          <div style={{ display: "flex", borderBottom: "1px solid #e5e7eb", marginBottom: "12px" }}>
+            <button
+              type="button"
+              onClick={() => setEditorTab("code")}
+              style={{
+                flex: 1,
+                padding: "6px 8px",
+                border: "none",
+                borderBottom: editorTab === "code" ? "2px solid #111827" : "2px solid transparent",
+                background: "transparent",
+                fontWeight: editorTab === "code" ? "bold" : "normal",
+                cursor: "pointer",
+                fontSize: "13px",
+                color: editorTab === "code" ? "#111827" : "#6b7280"
+              }}
+            >
+              源码编辑 (JSON)
+            </button>
+            <button
+              type="button"
+              onClick={() => setEditorTab("outline")}
+              style={{
+                flex: 1,
+                padding: "6px 8px",
+                border: "none",
+                borderBottom: editorTab === "outline" ? "2px solid #111827" : "2px solid transparent",
+                background: "transparent",
+                fontWeight: editorTab === "outline" ? "bold" : "normal",
+                cursor: "pointer",
+                fontSize: "13px",
+                color: editorTab === "outline" ? "#111827" : "#6b7280"
+              }}
+            >
+              结构大纲 (可折叠)
+            </button>
+          </div>
+
+          {editorTab === "code" ? (
+            <textarea
+              className="code-input"
+              value={inputText}
+              onChange={(event) => setInputText(event.target.value)}
+              spellCheck={false}
+              style={{ minHeight: "260px" }}
+            />
+          ) : (
+            renderOutline()
+          )}
+
           <div style={{ display: "flex", flexDirection: "column", gap: "12px", marginTop: "12px" }}>
             {/* 1. 字体与大小 */}
             <div className="style-panel" style={{ marginTop: "0", paddingTop: "0", borderTop: "none" }}>
@@ -780,6 +992,16 @@ export const UseCaseGenerator = () => {
                       />
                       <span style={{ color: "#4b5563" }}>px</span>
                     </label>
+                    <label style={{ display: "grid", gridTemplateColumns: "100px 1fr 30px", alignItems: "center", gap: "8px", fontSize: "12px" }}>
+                      <span style={{ color: "#4b5563" }}>关系线字号</span>
+                      <input
+                        type="number"
+                        value={includeFontSize}
+                        onChange={(event) => setIncludeFontSize(event.target.value === "" ? 0 : Number(event.target.value))}
+                        style={{ width: "100%", padding: "4px 8px", borderRadius: "4px", border: "1px solid #d1d5db", boxSizing: "border-box" }}
+                      />
+                      <span style={{ color: "#4b5563" }}>px</span>
+                    </label>
                   </>
                 )}
               </div>
@@ -836,7 +1058,13 @@ export const UseCaseGenerator = () => {
         </section>
 
         <section className="canvas-panel usecase-canvas-panel" id="usecase-export-target">
-          <ReactFlow nodes={nodes} edges={edges} fitView onNodesChange={handleNodesChange} nodeTypes={nodeTypes}>
+          <ReactFlow
+            nodes={nodes}
+            edges={edges}
+            fitView
+            onNodesChange={handleNodesChange}
+            nodeTypes={nodeTypes}
+          >
             <Controls />
           </ReactFlow>
         </section>

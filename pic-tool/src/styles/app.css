@@ -115,7 +115,8 @@ body,
   padding: 12px;
   width: 360px;
   transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1), padding 0.3s ease, margin 0.3s ease, border-color 0.3s ease;
-  overflow: hidden;
+  overflow-y: auto;
+  overflow-x: hidden;
 }
 
 .input-panel.collapsed {
@@ -123,10 +124,11 @@ body,
   padding: 0px;
   margin: 0px;
   border-color: transparent;
+  overflow: hidden !important;
 }
 
 .input-panel-content {
-  width: 336px;
+  width: 100%;
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -209,10 +211,35 @@ body,
   gap: 4px;
   font-size: 12px;
 }
-
 .style-grid input,
 .style-grid select {
   min-height: 30px;
+}
+
+.style-grid select {
+  width: 140px;
+  padding: 4px 8px;
+  border: 1px solid #d1d5db;
+  border-radius: 4px;
+  box-sizing: border-box;
+}
+
+.style-grid input[type="number"],
+.style-panel input[type="number"] {
+  width: 80px !important;
+  padding: 4px 8px;
+  border: 1px solid #d1d5db;
+  border-radius: 4px;
+  box-sizing: border-box;
+}
+
+.style-grid input[type="color"] {
+  width: 80px;
+  padding: 0;
+  border: 1px solid #d1d5db;
+  border-radius: 4px;
+  box-sizing: border-box;
+  cursor: pointer;
 }
 
 .checkbox-label {
@@ -839,5 +866,242 @@ body,
   pointer-events: auto !important;
   cursor: move !important;
 }
+
+/* ===== UseCase Outline Tree View ===== */
+.outline-tree-container {
+  min-height: 260px;
+  max-height: 360px;
+  overflow-y: auto;
+  padding: 10px;
+  background-color: #f9fafb;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.outline-system-title {
+  font-weight: 600;
+  font-size: 14px;
+  color: #111827;
+  padding-bottom: 6px;
+  border-bottom: 1px dashed #e5e7eb;
+}
+
+.outline-actor-item {
+  border-left: 2px solid #e5e7eb;
+  padding-left: 8px;
+  margin-left: 4px;
+}
+
+.outline-actor-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: #374151;
+  margin-bottom: 6px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.outline-module-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 4px;
+}
+
+.outline-module-header {
+  font-size: 12px;
+  font-weight: 500;
+  color: #4b5563;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  user-select: none;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background-color: #f3f4f6;
+  border: 1px solid #e5e7eb;
+  transition: all 0.2s;
+}
+
+.outline-module-header:hover {
+  background-color: #e5e7eb;
+  color: #111827;
+}
+
+.outline-module-header.collapsed {
+  background-color: #fee2e2;
+  border-color: #fca5a5;
+  color: #991b1b;
+}
+
+.outline-module-header.collapsed:hover {
+  background-color: #fecaca;
+}
+
+.outline-module-header.expanded {
+  background-color: #eff6ff;
+  border-color: #bfdbfe;
+  color: #1e3a8a;
+}
+
+.outline-module-header.expanded:hover {
+  background-color: #dbeafe;
+}
+
+.outline-function-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-left: 16px;
+  border-left: 1px dashed #d1d5db;
+  margin-left: 8px;
+}
+
+.outline-function-item {
+  font-size: 11px;
+  color: #6b7280;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 4px;
+}
+
+/* ===== Interactive Outline Row & Actions ===== */
+.outline-node-row {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 4px 6px;
+  border-radius: 4px;
+  position: relative;
+  box-sizing: border-box;
+}
+
+.outline-node-row:hover {
+  background-color: rgba(0, 0, 0, 0.04);
+}
+
+.outline-actions {
+  display: none;
+  margin-left: auto;
+  align-items: center;
+  gap: 2px;
+  z-index: 10;
+}
+
+.outline-node-row:hover .outline-actions {
+  display: flex;
+}
+
+.outline-action-btn {
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 2px 4px;
+  font-size: 11px;
+  border-radius: 3px;
+  color: #4b5563;
+  transition: background-color 0.15s, color 0.15s;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+.outline-action-btn:hover {
+  background-color: rgba(0, 0, 0, 0.08);
+  color: #111827;
+}
+
+.outline-action-btn.delete:hover {
+  background-color: #fee2e2;
+  color: #ef4444;
+}
+
+.outline-node-input {
+  padding: 2px 6px;
+  font-size: 12px;
+  border: 1px solid #3b82f6;
+  border-radius: 4px;
+  outline: none;
+  width: 150px;
+  box-sizing: border-box;
+}
+
+/* Ensure no word-wrapping or break-lines inside the interactive outline items */
+.outline-node-row span {
+  white-space: nowrap;
+}
+
+.outline-node-name {
+  white-space: nowrap;
+  overflow: hidden;
+  flex: 1;
+  min-width: 0;
+}
+
+.resizer-handle:hover {
+  background-color: rgba(59, 130, 246, 0.4) !important;
+}
+
+/* ===== 4 Color Differentiated Levels in Outline Tree ===== */
+
+/* 1. sys_name (System Root) */
+.node-sys-name {
+  background-color: #f5f3ff !important;
+  border: 1px solid #ddd6fe !important;
+  color: #4f46e5 !important;
+  border-radius: 6px;
+  padding: 6px 10px;
+}
+.node-sys-name span {
+  color: #4f46e5 !important;
+}
+
+/* 2. platform (Level 1 Module) */
+.outline-module-header.node-platform.expanded {
+  background-color: #eff6ff !important;
+  border-color: #bfdbfe !important;
+  color: #1e3a8a !important;
+}
+.outline-module-header.node-platform.collapsed {
+  background-color: #fee2e2 !important;
+  border-color: #fca5a5 !important;
+  color: #991b1b !important;
+}
+
+/* 3. module (Level 2 Sub-module) */
+.outline-module-header.node-module.expanded {
+  background-color: #f0fdfa !important;
+  border-color: #99f6e4 !important;
+  color: #0f766e !important;
+}
+.outline-module-header.node-module.collapsed {
+  background-color: #fff1f2 !important;
+  border-color: #fecdd3 !important;
+  color: #9f1239 !important;
+}
+
+/* 4. sub (Function Leaf Node) */
+.outline-function-item.node-sub {
+  background-color: #fffbeb !important;
+  border: 1px solid #fde68a !important;
+  color: #b45309 !important;
+  border-radius: 6px;
+  padding: 4px 8px;
+  margin-bottom: 2px;
+}
+.outline-function-item.node-sub span {
+  color: #b45309 !important;
+}
+
+
+
+
 
 

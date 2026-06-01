@@ -416,6 +416,7 @@ const beautifyLayout = (
 
 export const ModuleGeneratorV2 = () => {
   const [jsonText, setJsonText] = useState(defaultJson);
+  const [collapsedNodePaths, setCollapsedNodePaths] = useState<string[]>([]);
   const [nodes, setNodes] = useState<Node<NodeData>[]>([]);
   const [edges, setEdges] = useState<Edge[]>([]);
   const [errorMessage, setErrorMessage] = useState("");
@@ -430,7 +431,8 @@ export const ModuleGeneratorV2 = () => {
     setGenerating(true);
     try {
       const tree = parseModuleTree(input);
-      const graph = treeToGraphCompact(tree, style);
+      const filteredTree = tree;
+      const graph = treeToGraphCompact(filteredTree, style);
       const layouted = await buildLayoutCompact(graph.nodes, graph.edges, style);
       // Run beautifyLayout on the layouted nodes to ensure they strictly follow the JSON order initially
       const orderedNodes = beautifyLayout(layouted.nodes, layouted.edges, style);
@@ -466,6 +468,7 @@ export const ModuleGeneratorV2 = () => {
       ...defaultNodeStyle,
       fontSize: 18
     });
+    setCollapsedNodePaths([]);
   }, []);
 
   const handleNodeStyleChange = useCallback(
@@ -553,6 +556,8 @@ export const ModuleGeneratorV2 = () => {
           errorMessage={errorMessage}
           nodeStyle={nodeStyle}
           onNodeStyleChange={handleNodeStyleChange}
+          collapsedNodePaths={collapsedNodePaths}
+          onCollapsedNodePathsChange={setCollapsedNodePaths}
         />
         <DiagramCanvas
           nodes={nodes}
