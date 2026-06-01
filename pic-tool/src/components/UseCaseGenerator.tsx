@@ -29,28 +29,54 @@ type EllipseSize = {
   height: number;
 };
 
-const MODULE_MIN_SIZE: EllipseSize = { width: 100, height: 40 };
-const MODULE_MAX_SIZE: EllipseSize = { width: 320, height: 160 };
-const FUNCTION_MIN_SIZE: EllipseSize = { width: 80, height: 20 };
-const SIZE_GAP = 5;
+const IconSparkle = () => (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#6366f1" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 17l-6.2 4.3 2.4-7.4L2 9.4h7.6z"/>
+  </svg>
+);
 
-const clamp = (value: number, min: number, max: number): number => Math.min(max, Math.max(min, value));
+const IconWand = () => (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M15 4V2m0 14v-2M8 9H2m14 0h-2M13.7 6.3l-1.4-1.4M10.3 9.7l-1.4-1.4M13.7 9.7l-1.4 1.4M10.3 6.3l-1.4 1.4"/>
+    <path d="M3 21l9-9"/>
+  </svg>
+);
+
+const IconCompress = () => (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#0ea5e9" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M8 3v4H4m16 0h-4V3M4 17h4v4m12-4h-4v4"/>
+  </svg>
+);
+
+const IconReset = () => (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#6b7280" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+    <path d="M3 3v5h5"/>
+  </svg>
+);
+
+const IconPng = () => (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#ec4899" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/>
+    <path d="M21 15l-5-5L5 21"/>
+  </svg>
+);
+
+const MODULE_MIN_SIZE: EllipseSize = { width: 100, height: 40 };
+const FUNCTION_MIN_SIZE: EllipseSize = { width: 80, height: 20 };
 
 const normalizeEllipseSizes = (
   moduleSize: EllipseSize,
   functionSize: EllipseSize
 ): { moduleSize: EllipseSize; functionSize: EllipseSize } => {
   const safeModule: EllipseSize = {
-    width: clamp(moduleSize.width, MODULE_MIN_SIZE.width, MODULE_MAX_SIZE.width),
-    height: clamp(moduleSize.height, MODULE_MIN_SIZE.height, MODULE_MAX_SIZE.height)
+    width: Math.max(moduleSize.width, MODULE_MIN_SIZE.width),
+    height: Math.max(moduleSize.height, MODULE_MIN_SIZE.height)
   };
 
-  const maxFunctionWidth = Math.max(FUNCTION_MIN_SIZE.width, safeModule.width - SIZE_GAP);
-  const maxFunctionHeight = Math.max(FUNCTION_MIN_SIZE.height, safeModule.height - SIZE_GAP);
-
   const safeFunction: EllipseSize = {
-    width: clamp(functionSize.width, FUNCTION_MIN_SIZE.width, maxFunctionWidth),
-    height: clamp(functionSize.height, FUNCTION_MIN_SIZE.height, maxFunctionHeight)
+    width: Math.max(functionSize.width, FUNCTION_MIN_SIZE.width),
+    height: Math.max(functionSize.height, FUNCTION_MIN_SIZE.height)
   };
 
   return {
@@ -59,13 +85,12 @@ const normalizeEllipseSizes = (
   };
 };
 
-const calcAdaptiveEllipseSize = (label: string, minSize: EllipseSize, maxSize: EllipseSize): EllipseSize => {
+const calcAdaptiveEllipseSize = (label: string, fontSize: number, minSize: EllipseSize): EllipseSize => {
   const textLength = Math.max(1, Array.from(label.trim()).length);
-  const estimatedTextWidth = textLength * 16;
+  const estimatedTextWidth = textLength * fontSize + 48;
 
-  const width = clamp(estimatedTextWidth + 48, minSize.width, maxSize.width);
-  // Force height to be suitable for single line
-  const height = clamp(40, minSize.height, maxSize.height);
+  const width = Math.max(minSize.width, estimatedTextWidth);
+  const height = Math.max(40, minSize.height);
 
   return {
     width,
@@ -76,11 +101,10 @@ const calcAdaptiveEllipseSize = (label: string, minSize: EllipseSize, maxSize: E
 const resolveEllipseSize = (
   baseSize: EllipseSize,
   textAdaptiveSize: EllipseSize,
-  minSize: EllipseSize,
-  maxSize: EllipseSize
+  minSize: EllipseSize
 ): EllipseSize => ({
-  width: clamp(Math.max(baseSize.width, textAdaptiveSize.width), minSize.width, maxSize.width),
-  height: clamp(Math.max(baseSize.height, textAdaptiveSize.height), minSize.height, maxSize.height)
+  width: Math.max(baseSize.width, textAdaptiveSize.width, minSize.width),
+  height: Math.max(baseSize.height, textAdaptiveSize.height, minSize.height)
 });
 
 const defaultUseCaseText = `{
@@ -348,8 +372,38 @@ const buildUseCaseGraph = (
     functions: module.functions
   }));
 
-  const centerX = 420;
-  const rightX = 760;
+  // Find max widths dynamically based on currently entered text contents
+  let maxModuleWidth = MODULE_MIN_SIZE.width;
+  centerUsecases.forEach((usecase) => {
+    const textAdaptive = calcAdaptiveEllipseSize(usecase.name, fontSize, MODULE_MIN_SIZE);
+    const adaptive = resolveEllipseSize(moduleSize, textAdaptive, MODULE_MIN_SIZE);
+    maxModuleWidth = Math.max(maxModuleWidth, adaptive.width);
+  });
+
+  let maxFunctionWidth = FUNCTION_MIN_SIZE.width;
+  if (showFunctions) {
+    centerUsecases.forEach((usecase) => {
+      usecase.functions.forEach((func) => {
+        const textAdaptive = calcAdaptiveEllipseSize(func, fontSize, FUNCTION_MIN_SIZE);
+        const adaptive = resolveEllipseSize(functionSize, textAdaptive, FUNCTION_MIN_SIZE);
+        maxFunctionWidth = Math.max(maxFunctionWidth, adaptive.width);
+      });
+    });
+  }
+
+  // Dynamic X Coordinates (Center Alignments)
+  const actorWidth = 90;
+  const actorX = 64; // Actor X start
+  const actorCenterX = actorX + actorWidth / 2; // 109
+  
+  // Gap between actor right boundary and module left boundary
+  const actorModuleGap = 140;
+  const centerX = actorCenterX + actorWidth / 2 + actorModuleGap + maxModuleWidth / 2;
+
+  // Gap between module right boundary and function left boundary
+  const moduleFunctionGap = 150;
+  const rightX = centerX + maxModuleWidth / 2 + moduleFunctionGap + maxFunctionWidth / 2;
+
   const centerTop = 120;
   const centerGap = usecaseGap;
 
@@ -365,8 +419,9 @@ const buildUseCaseGraph = (
     let maxW = FUNCTION_MIN_SIZE.width;
     centerUsecases.forEach(m => {
       m.functions.forEach(f => {
-        const size = calcAdaptiveEllipseSize(f, FUNCTION_MIN_SIZE, functionSize);
-        maxW = Math.max(maxW, size.width);
+        const size = calcAdaptiveEllipseSize(f, fontSize, FUNCTION_MIN_SIZE);
+        const resolved = resolveEllipseSize(functionSize, size, FUNCTION_MIN_SIZE);
+        maxW = Math.max(maxW, resolved.width);
       });
     });
     fixedWidth = maxW;
@@ -381,8 +436,8 @@ const buildUseCaseGraph = (
     const isCollapsed = collapsedModuleIds.includes(nodeId);
     const hasVisibleFunctions = showFunctions && usecase.functions.length > 0 && !isCollapsed;
 
-    const textAdaptiveModuleSize = calcAdaptiveEllipseSize(usecase.name, MODULE_MIN_SIZE, moduleSize);
-    const adaptiveModuleSize = resolveEllipseSize(moduleSize, textAdaptiveModuleSize, MODULE_MIN_SIZE, moduleSize);
+    const textAdaptiveModuleSize = calcAdaptiveEllipseSize(usecase.name, fontSize, MODULE_MIN_SIZE);
+    const adaptiveModuleSize = resolveEllipseSize(moduleSize, textAdaptiveModuleSize, MODULE_MIN_SIZE);
     moduleEllipseSizeByName.set(usecase.name, adaptiveModuleSize);
 
     if (hasVisibleFunctions) {
@@ -420,7 +475,7 @@ const buildUseCaseGraph = (
 
     nodes.push({
       id: nodeId,
-      position: { x: centerX, y },
+      position: { x: centerX - adaptiveModuleSize.width / 2, y },
       data: { label: displayLabel },
       sourcePosition: Position.Right,
       targetPosition: Position.Left,
@@ -449,33 +504,23 @@ const buildUseCaseGraph = (
       const isCollapsed = collapsedModuleIds.includes(nodeId);
       if (isCollapsed) return;
 
-      const parentEllipseSize = moduleEllipseSizeByName.get(module.name) ?? moduleSize;
       const funcPositions = functionY.get(module.name);
 
       module.functions.forEach((functionName, functionIndex) => {
         const y = funcPositions?.get(functionIndex) ?? centerTop;
         const nodeId = `function-${module.name}-${functionIndex}`;
-        const functionMaxByParent: EllipseSize = {
-          width: Math.max(FUNCTION_MIN_SIZE.width, parentEllipseSize.width - SIZE_GAP),
-          height: Math.max(FUNCTION_MIN_SIZE.height, parentEllipseSize.height - SIZE_GAP)
-        };
-        const functionMaxSize: EllipseSize = {
-          width: Math.min(functionSize.width, functionMaxByParent.width),
-          height: Math.min(functionSize.height, functionMaxByParent.height)
-        };
-        const textAdaptiveFunctionSize = calcAdaptiveEllipseSize(functionName, FUNCTION_MIN_SIZE, functionMaxByParent);
+        const textAdaptiveFunctionSize = calcAdaptiveEllipseSize(functionName, fontSize, FUNCTION_MIN_SIZE);
         const adaptiveFunctionSize = resolveEllipseSize(
-          functionMaxSize,
+          functionSize,
           textAdaptiveFunctionSize,
-          FUNCTION_MIN_SIZE,
-          functionMaxByParent
+          FUNCTION_MIN_SIZE
         );
 
         const finalWidth = fixedWidth ?? adaptiveFunctionSize.width;
 
         nodes.push({
           id: nodeId,
-          position: { x: rightX, y },
+          position: { x: rightX - finalWidth / 2, y },
           data: { label: functionName },
           sourcePosition: Position.Right,
           targetPosition: Position.Left,
@@ -1093,18 +1138,23 @@ export const UseCaseGenerator = () => {
         <div className="brand">用例图生成器</div>
         <div className="toolbar-actions">
           <button type="button" onClick={handleBeautyLayout}>
+            <IconWand />
             一键美化
           </button>
           <button type="button" onClick={handleCompactLayout}>
+            <IconCompress />
             一键紧凑排版
           </button>
           <button type="button" onClick={handleGenerate}>
+            <IconSparkle />
             生成用例图
           </button>
           <button type="button" onClick={handleReset}>
+            <IconReset />
             恢复示例
           </button>
           <button type="button" onClick={() => void handleExportPng()} disabled={!nodes.length}>
+            <IconPng />
             导出 PNG
           </button>
         </div>
