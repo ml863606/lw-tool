@@ -575,9 +575,17 @@ const buildUseCaseGraph = (
     const nodeId = `actor-${index}`;
     const relationTargets = actor.modules.filter((moduleName) => moduleY.has(moduleName));
 
-    const targetY = relationTargets.length
-      ? relationTargets.reduce((sum, moduleName) => sum + (moduleY.get(moduleName) ?? centerTop), 0) / relationTargets.length
-      : centerTop + index * centerGap;
+    let actorY = centerTop + index * centerGap;
+    if (relationTargets.length) {
+      let sumCenterY = 0;
+      relationTargets.forEach((moduleName) => {
+        const mY = moduleY.get(moduleName) ?? centerTop;
+        const mSize = moduleEllipseSizeByName.get(moduleName) ?? moduleSize;
+        sumCenterY += mY + mSize.height / 2;
+      });
+      const avgCenterY = sumCenterY / relationTargets.length;
+      actorY = avgCenterY - actorHandleOffset;
+    }
 
     actorNodeIdByName.set(actor.actorName, nodeId);
 
@@ -586,7 +594,7 @@ const buildUseCaseGraph = (
       type: "actor",
       position: {
         x: 64,
-        y: targetY - 44
+        y: actorY
       },
       data: { label: actor.actorName, iconStyle: actorIconStyle, fontFamily, fontSize, handleOffset: actorHandleOffset },
       sourcePosition: Position.Right,
@@ -1129,8 +1137,60 @@ export const UseCaseGenerator = () => {
   }, []);
 
   const handleNodesChange = useCallback((changes: NodeChange[]) => {
-    setNodes((prevNodes) => applyNodeChanges(changes, prevNodes));
-  }, []);
+    setNodes((prevNodes) => {
+      const nextNodes = applyNodeChanges(changes, prevNodes);
+
+      // Check if any position changes occurred on a module node
+      const hasModuleDrag = changes.some(
+        (c) => c.type === "position" && c.id.startsWith("module-")
+      );
+
+      if (!hasModuleDrag) {
+        return nextNodes;
+      }
+
+      // Re-align the actors based on the new positions of the modules
+      return nextNodes.map((node) => {
+        if (node.type !== "actor") {
+          return node;
+        }
+
+        // Find all edges connected to this actor
+        const connectedEdges = edges.filter((e) => e.source === node.id);
+        if (connectedEdges.length === 0) {
+          return node;
+        }
+
+        // Find all connected modules and calculate their average center Y
+        let totalY = 0;
+        let count = 0;
+
+        connectedEdges.forEach((edge) => {
+          const targetModule = nextNodes.find((n) => n.id === edge.target);
+          if (targetModule) {
+            const mY = targetModule.position.y;
+            const mH = typeof targetModule.style?.height === "number" ? targetModule.style.height : 88;
+            totalY += mY + mH / 2;
+            count++;
+          }
+        });
+
+        if (count > 0) {
+          const avgCenterY = totalY / count;
+          const newY = avgCenterY - actorHandleOffset;
+          return {
+            ...node,
+            position: {
+              ...node.position,
+              y: newY
+            }
+          };
+        }
+
+        return node;
+      });
+    });
+  }, [edges, actorHandleOffset]);
 
   return (
     <>
