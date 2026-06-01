@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useMemo } from "react";
 import { toPng } from "html-to-image";
 import {
   Controls,
@@ -204,6 +204,91 @@ const parseUseCaseInput = (text: string): UseCaseInput => {
     system: raw.system,
     actors
   };
+};
+
+const updateUseCaseTree = (
+  input: UseCaseInput,
+  action: "add" | "edit" | "delete",
+  targetPath: string,
+  args: { name?: string; kind?: "actor" | "module" | "function" } = {}
+): UseCaseInput => {
+  const next = JSON.parse(JSON.stringify(input)) as UseCaseInput;
+  const sysPath = next.system;
+
+  if (sysPath === targetPath) {
+    if (action === "edit") {
+      next.system = args.name || next.system;
+    } else if (action === "add") {
+      next.actors.push({
+        name: args.name || "新参与者",
+        modules: []
+      });
+    }
+    return next;
+  }
+
+  for (let i = 0; i < next.actors.length; i++) {
+    const actor = next.actors[i];
+    const actorPath = `${sysPath}/${actor.name}`;
+
+    if (actorPath === targetPath) {
+      if (action === "delete") {
+        next.actors.splice(i, 1);
+        return next;
+      }
+      if (action === "edit") {
+        actor.name = args.name || actor.name;
+        return next;
+      }
+      if (action === "add") {
+        actor.modules.push({
+          name: args.name || "新模块",
+          functions: []
+        });
+        return next;
+      }
+    }
+
+    for (let j = 0; j < actor.modules.length; j++) {
+      const module = actor.modules[j];
+      const modulePath = `${actorPath}/${module.name}`;
+
+      if (modulePath === targetPath) {
+        if (action === "delete") {
+          actor.modules.splice(j, 1);
+          return next;
+        }
+        if (action === "edit") {
+          module.name = args.name || module.name;
+          return next;
+        }
+        if (action === "add") {
+          module.functions.push({
+            name: args.name || "新功能"
+          });
+          return next;
+        }
+      }
+
+      for (let k = 0; k < module.functions.length; k++) {
+        const func = module.functions[k];
+        const funcPath = `${modulePath}/${func.name}`;
+
+        if (funcPath === targetPath) {
+          if (action === "delete") {
+            module.functions.splice(k, 1);
+            return next;
+          }
+          if (action === "edit") {
+            func.name = args.name || func.name;
+            return next;
+          }
+        }
+      }
+    }
+  }
+
+  return next;
 };
 
 const buildUseCaseGraph = (
@@ -514,90 +599,361 @@ export const UseCaseGenerator = () => {
   const [collapsedModuleIds, setCollapsedModuleIds] = useState<string[]>([]);
   const nodeTypes = { actor: ActorNode };
 
-  const renderOutline = () => {
-    let parsed: UseCaseInput;
+  // Resizing sidebar & outline interaction states
+  const [collapsed, setCollapsed] = useState(false);
+  const [width, setWidth] = useState(360);
+  const [isResizing, setIsResizing] = useState(false);
+  const [startX, setStartX] = useState(0);
+  const [startWidth, setStartWidth] = useState(360);
+
+  const [editingPath, setEditingPath] = useState<string | null>(null);
+  const [editingValue, setEditingValue] = useState("");
+  const [collapsedNodePaths, setCollapsedNodePaths] = useState<string[]>([]);
+
+  const parsed = useMemo(() => {
     try {
-      parsed = parseUseCaseInput(inputText);
-    } catch (error) {
+      return parseUseCaseInput(inputText);
+    } catch {
+      return null;
+    }
+  }, [inputText]);
+
+  const startResize = (e: React.MouseEvent) => {
+    e.preventDefault();
+    setIsResizing(true);
+    setStartX(e.clientX);
+    setStartWidth(width);
+  };
+
+  useEffect(() => {
+    if (!isResizing) return;
+
+    const doResize = (e: MouseEvent) => {
+      const deltaX = e.clientX - startX;
+      const newWidth = Math.max(280, Math.min(800, startWidth + deltaX));
+      setWidth(newWidth);
+    };
+
+    const stopResize = () => {
+      setIsResizing(false);
+    };
+
+    window.addEventListener("mousemove", doResize);
+    window.addEventListener("mouseup", stopResize);
+
+    return () => {
+      window.removeEventListener("mousemove", doResize);
+      window.removeEventListener("mouseup", stopResize);
+    };
+  }, [isResizing, startX, startWidth]);
+
+  const commitEdit = (path: string) => {
+    const cleanedValue = editingValue.replace(/\//g, "").trim();
+    if (!cleanedValue) {
+      setEditingPath(null);
+      return;
+    }
+    if (!parsed) return;
+    try {
+      const updated = updateUseCaseTree(parsed, "edit", path, { name: cleanedValue });
+      setInputText(JSON.stringify(updated, null, 2));
+    } catch (e) {
+      console.error(e);
+    }
+    setEditingPath(null);
+  };
+
+  const handleDelete = (path: string) => {
+    if (!parsed) return;
+    try {
+      const updated = updateUseCaseTree(parsed, "delete", path);
+      setInputText(JSON.stringify(updated, null, 2));
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  const handleAdd = (parentPath: string, kind: "actor" | "module" | "function") => {
+    if (!parsed) return;
+    try {
+      const defaultName = kind === "actor" ? "新参与者" : kind === "module" ? "新模块" : "新功能";
+      const updated = updateUseCaseTree(parsed, "add", parentPath, { name: defaultName, kind });
+      setInputText(JSON.stringify(updated, null, 2));
+      const newPath = `${parentPath}/${defaultName}`;
+      setEditingPath(newPath);
+      setEditingValue(defaultName);
+      if (collapsedNodePaths.includes(parentPath)) {
+        setCollapsedNodePaths(collapsedNodePaths.filter(p => p !== parentPath));
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  const renderOutline = () => {
+    if (!parsed) {
       return (
         <div style={{ padding: "16px 8px", color: "#ef4444", fontSize: "13px", textAlign: "center" }}>
-          ⚠️ JSON 格式错误，请先检查并修正源码。<br />
-          <span style={{ fontSize: "11px", display: "inline-block", marginTop: "8px" }}>
-            {error instanceof Error ? error.message : "无效 JSON"}
-          </span>
+          ⚠️ JSON 格式错误，请先检查并修正源码。
         </div>
       );
     }
 
-    // Get unique module names list to find index
-    const uniqueModules: string[] = [];
-    parsed.actors.forEach((actor) => {
-      actor.modules.forEach((mod) => {
-        const name = mod.name.trim();
-        if (name && !uniqueModules.includes(name)) {
-          uniqueModules.push(name);
-        }
-      });
-    });
+    const sysPath = parsed.system;
+    const isEditingSystem = editingPath === sysPath;
+
+    const renderInput = (path: string) => (
+      <input
+        type="text"
+        className="outline-node-input"
+        value={editingValue}
+        onChange={(e) => setEditingValue(e.target.value)}
+        onBlur={() => commitEdit(path)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            commitEdit(path);
+          } else if (e.key === "Escape") {
+            setEditingPath(null);
+          }
+        }}
+        autoFocus
+        onClick={(e) => e.stopPropagation()}
+      />
+    );
 
     return (
       <div className="outline-tree-container">
-        <div className="outline-system-title">
-          🏢 系统: <span style={{ color: "#2563eb" }}>{parsed.system}</span>
+        <div
+          className="outline-system-title outline-node-row node-sys-name"
+          onClick={(e) => {
+            e.stopPropagation();
+          }}
+          onDoubleClick={(e) => {
+            e.stopPropagation();
+            setEditingPath(sysPath);
+            setEditingValue(parsed.system);
+          }}
+        >
+          <span style={{ marginRight: "6px" }}>🏢</span>
+          {isEditingSystem ? (
+            renderInput(sysPath)
+          ) : (
+            <span className="outline-node-name" style={{ fontWeight: 600 }}>系统: {parsed.system}</span>
+          )}
+          <div className="outline-actions" onClick={(e) => e.stopPropagation()}>
+            {!isEditingSystem && (
+              <button
+                type="button"
+                className="outline-action-btn"
+                onClick={() => {
+                  setEditingPath(sysPath);
+                  setEditingValue(parsed.system);
+                }}
+                title="重命名"
+              >
+                ✏️
+              </button>
+            )}
+            <button
+              type="button"
+              className="outline-action-btn"
+              onClick={() => handleAdd(sysPath, "actor")}
+              title="添加参与者"
+            >
+              ➕👤
+            </button>
+          </div>
         </div>
-        <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-          {parsed.actors.map((actor, actorIdx) => (
-            <div key={actorIdx} className="outline-actor-item">
-              <div className="outline-actor-title">
-                <span>👤</span>
-                <span>参与者: {actor.name || `未命名参与者 ${actorIdx + 1}`}</span>
-              </div>
-              <div style={{ display: "flex", flexDirection: "column", gap: "6px", marginTop: "4px", paddingLeft: "10px" }}>
-                {actor.modules.map((module, modIdx) => {
-                  const modName = module.name.trim();
-                  const uniqueIdx = uniqueModules.indexOf(modName);
-                  const nodeId = uniqueIdx !== -1 ? `module-${uniqueIdx}` : `module-temp-${actorIdx}-${modIdx}`;
-                  const isCollapsed = collapsedModuleIds.includes(nodeId);
-                  const hasFunctions = module.functions.length > 0;
 
-                  return (
-                    <div key={modIdx} className="outline-module-item">
-                      <div
+        <div style={{ display: "flex", flexDirection: "column", gap: "10px", marginTop: "10px" }}>
+          {parsed.actors.map((actor, actorIdx) => {
+            const actorPath = `${sysPath}/${actor.name}`;
+            const isEditingActor = editingPath === actorPath;
+
+            return (
+              <div key={actorIdx} className="outline-actor-item">
+                <div
+                  className="outline-module-header outline-node-row node-platform"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                  }}
+                  onDoubleClick={(e) => {
+                    e.stopPropagation();
+                    setEditingPath(actorPath);
+                    setEditingValue(actor.name);
+                  }}
+                >
+                  <span style={{ marginRight: "4px" }}>👤</span>
+                  {isEditingActor ? (
+                    renderInput(actorPath)
+                  ) : (
+                    <span className="outline-node-name" style={{ fontWeight: 500 }}>参与者: {actor.name}</span>
+                  )}
+                  <div className="outline-actions" onClick={(e) => e.stopPropagation()}>
+                    {!isEditingActor && (
+                      <button
+                        type="button"
+                        className="outline-action-btn"
                         onClick={() => {
-                          if (uniqueIdx !== -1) {
-                            setCollapsedModuleIds((prev) =>
-                              prev.includes(nodeId) ? prev.filter((id) => id !== nodeId) : [...prev, nodeId]
-                            );
-                          }
+                          setEditingPath(actorPath);
+                          setEditingValue(actor.name);
                         }}
-                        className={`outline-module-header ${isCollapsed ? "collapsed" : "expanded"}`}
+                        title="重命名"
                       >
-                        <span style={{ display: "inline-block", transform: isCollapsed ? "rotate(-90deg)" : "none", transition: "transform 0.15s" }}>
-                          ▼
-                        </span>
-                        <span>📦 模块: {modName || "未命名模块"}</span>
-                        {hasFunctions && (
-                          <span style={{ fontSize: "10px", color: isCollapsed ? "#991b1b" : "#1e3a8a", opacity: 0.6, marginLeft: "auto" }}>
-                            ({module.functions.length} 个功能点)
+                        ✏️
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="outline-action-btn"
+                      onClick={() => handleAdd(actorPath, "module")}
+                      title="添加模块"
+                    >
+                      ➕📦
+                    </button>
+                    <button
+                      type="button"
+                      className="outline-action-btn delete"
+                      onClick={() => handleDelete(actorPath)}
+                      title="删除"
+                    >
+                      ❌
+                    </button>
+                  </div>
+                </div>
+
+                <div style={{ display: "flex", flexDirection: "column", gap: "6px", marginTop: "4px", paddingLeft: "10px" }}>
+                  {actor.modules.map((module, modIdx) => {
+                    const modulePath = `${actorPath}/${module.name}`;
+                    const isCollapsed = collapsedNodePaths.includes(modulePath);
+                    const isEditingModule = editingPath === modulePath;
+                    const hasFunctions = module.functions.length > 0;
+
+                    return (
+                      <div key={modIdx} className="outline-module-item">
+                        <div
+                          className={`outline-module-header outline-node-row node-module ${isCollapsed ? "collapsed" : "expanded"}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setCollapsedNodePaths(
+                              isCollapsed
+                                ? collapsedNodePaths.filter(p => p !== modulePath)
+                                : [...collapsedNodePaths, modulePath]
+                            );
+                          }}
+                          onDoubleClick={(e) => {
+                            e.stopPropagation();
+                            setEditingPath(modulePath);
+                            setEditingValue(module.name);
+                          }}
+                        >
+                          <span style={{ display: "inline-block", transform: isCollapsed ? "rotate(-90deg)" : "none", transition: "transform 0.15s", marginRight: "4px" }}>
+                            ▼
                           </span>
+                          <span style={{ marginRight: "4px" }}>📦</span>
+                          {isEditingModule ? (
+                            renderInput(modulePath)
+                          ) : (
+                            <span className="outline-node-name">模块: {module.name}</span>
+                          )}
+                          {hasFunctions && (
+                            <span style={{ fontSize: "10px", color: isCollapsed ? "#991b1b" : "#1e3a8a", opacity: 0.6, marginLeft: "6px" }}>
+                              ({module.functions.length} 个功能点)
+                            </span>
+                          )}
+                          <div className="outline-actions" onClick={(e) => e.stopPropagation()}>
+                            {!isEditingModule && (
+                              <button
+                                type="button"
+                                className="outline-action-btn"
+                                onClick={() => {
+                                  setEditingPath(modulePath);
+                                  setEditingValue(module.name);
+                                }}
+                                title="重命名"
+                              >
+                                ✏️
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              className="outline-action-btn"
+                              onClick={() => handleAdd(modulePath, "function")}
+                              title="添加功能"
+                            >
+                              ➕📄
+                            </button>
+                            <button
+                              type="button"
+                              className="outline-action-btn delete"
+                              onClick={() => handleDelete(modulePath)}
+                              title="删除"
+                            >
+                              ❌
+                            </button>
+                          </div>
+                        </div>
+
+                        {!isCollapsed && hasFunctions && (
+                          <div className="outline-function-list">
+                            {module.functions.map((func, funcIdx) => {
+                              const funcPath = `${modulePath}/${func.name}`;
+                              const isEditingFunc = editingPath === funcPath;
+
+                              return (
+                                <div
+                                  key={funcIdx}
+                                  className="outline-function-item outline-node-row node-sub"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                  }}
+                                  onDoubleClick={(e) => {
+                                    e.stopPropagation();
+                                    setEditingPath(funcPath);
+                                    setEditingValue(func.name);
+                                  }}
+                                >
+                                  <span style={{ marginRight: "4px" }}>📄</span>
+                                  {isEditingFunc ? (
+                                    renderInput(funcPath)
+                                  ) : (
+                                    <span className="outline-node-name">{func.name}</span>
+                                  )}
+                                  <div className="outline-actions" onClick={(e) => e.stopPropagation()}>
+                                    {!isEditingFunc && (
+                                      <button
+                                        type="button"
+                                        className="outline-action-btn"
+                                        onClick={() => {
+                                          setEditingPath(funcPath);
+                                          setEditingValue(func.name);
+                                        }}
+                                        title="重命名"
+                                      >
+                                        ✏️
+                                      </button>
+                                    )}
+                                    <button
+                                      type="button"
+                                      className="outline-action-btn delete"
+                                      onClick={() => handleDelete(funcPath)}
+                                      title="删除"
+                                    >
+                                      ❌
+                                    </button>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
                         )}
                       </div>
-                      {!isCollapsed && hasFunctions && (
-                        <div className="outline-function-list">
-                          {module.functions.map((func, funcIdx) => (
-                            <div key={funcIdx} className="outline-function-item">
-                              <span>📄</span>
-                              <span>{func.name || "未命名功能"}</span>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
+                    );
+                  })}
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
     );
@@ -755,8 +1111,31 @@ export const UseCaseGenerator = () => {
       </header>
 
       <section className="workspace">
-        <section className="input-panel">
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px" }}>
+        <section
+          className={`input-panel ${collapsed ? "collapsed" : ""}`}
+          style={{
+            width: collapsed ? 0 : `${width}px`,
+            transition: isResizing ? "none" : "width 0.3s cubic-bezier(0.4, 0, 0.2, 1), padding 0.3s ease, margin 0.3s ease, border-color 0.3s ease",
+            position: "relative"
+          }}
+        >
+          {!collapsed && (
+            <div
+              className="resizer-handle"
+              onMouseDown={startResize}
+              style={{
+                position: "absolute",
+                right: 0,
+                top: 0,
+                bottom: 0,
+                width: "6px",
+                cursor: "col-resize",
+                zIndex: 110
+              }}
+            />
+          )}
+          <div className="input-panel-content">
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px" }}>
             <h2 style={{ margin: 0, fontSize: "16px" }}>约定化输入（JSON）</h2>
             {editorTab === "code" && (
               <button
@@ -1055,7 +1434,20 @@ export const UseCaseGenerator = () => {
             <option value="40" />
             <option value="50" />
           </datalist>
+          </div>
         </section>
+        <button
+          type="button"
+          className={`collapse-toggle-btn ${collapsed ? "collapsed" : ""}`}
+          onClick={() => setCollapsed(!collapsed)}
+          title={collapsed ? "展开面板" : "收缩面板"}
+          style={{
+            left: collapsed ? "12px" : `${width + 8}px`,
+            transition: isResizing ? "none" : "left 0.3s cubic-bezier(0.4, 0, 0.2, 1)"
+          }}
+        >
+          {collapsed ? "▶" : "◀"}
+        </button>
 
         <section className="canvas-panel usecase-canvas-panel" id="usecase-export-target">
           <ReactFlow
