@@ -1,0 +1,37 @@
+digraph LoginRegister {
+    rankdir = TB;
+    // 从上到下排版
+    node [shape = box; style = filled; fillcolor = lightblue;];
+    
+    start [label = "用户进入页面";];
+    choose [label = "选择操作";];
+    reg [label = "注册";];
+    login [label = "登录";];
+    
+    reg1 [label = "填写账号密码";];
+    reg2 [label = "校验格式";];
+    reg_err [label = "格式错误→返回重填";fillcolor = salmon;];
+    reg_ok [label = "账号入库成功";fillcolor = lightgreen;];
+    
+    login1 [label = "输入账号密码";];
+    login2 [label = "数据库比对账号密码";];
+    login_fail [label = "账号密码错误";fillcolor = salmon;];
+    login_succ [label = "登录成功跳转主页";fillcolor = lightgreen;];
+    
+    // 连线
+    start -> choose;
+    choose -> reg [label = "注册";];
+    choose -> login [label = "登录";];
+    
+    reg -> reg1;
+    reg1 -> reg2;
+    reg2 -> reg_err [label = "不通过";];
+    reg2 -> reg_ok [label = "通过";];
+    reg_err -> reg1;
+    
+    login -> login1;
+    login1 -> login2;
+    login2 -> login_fail [label = "不匹配";];
+    login2 -> login_succ [label = "匹配成功";];
+    login_fail -> login1;
+}

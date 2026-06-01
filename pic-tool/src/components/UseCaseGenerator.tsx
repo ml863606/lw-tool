@@ -132,7 +132,7 @@ const defaultUseCaseText = `{
   ]
 }`;
 
-const ActorNode = ({ data }: NodeProps<{ label: string; iconStyle?: "drawio" | "visio"; fontFamily?: string; fontSize?: number; handleOffset?: number }>) => {
+const ActorNode = ({ data }: NodeProps<{ label: string; iconStyle?: "drawio" | "visio"; fontFamily?: string; fontSize?: number; handleOffset?: number; labelGap?: number }>) => {
   const isVisio = data?.iconStyle === "visio";
   const offset = data?.handleOffset !== undefined ? data.handleOffset : 40;
   return (
@@ -168,7 +168,7 @@ const ActorNode = ({ data }: NodeProps<{ label: string; iconStyle?: "drawio" | "
       <div
         className="usecase-actor-label"
         style={{
-          marginTop: "4px",
+          marginTop: `${data?.labelGap !== undefined ? data.labelGap : 3}px`,
           fontFamily: data?.fontFamily ?? "SimSun",
           fontSize: data?.fontSize ? `${data.fontSize}px` : "16px",
           whiteSpace: "nowrap"
@@ -325,6 +325,7 @@ const buildUseCaseGraph = (
   fontFamily: string,
   fontSize: number,
   actorHandleOffset: number,
+  actorLabelGap: number,
   usecaseGap: number,
   showFunctions: boolean,
   includeFontSize: number,
@@ -596,7 +597,7 @@ const buildUseCaseGraph = (
         x: 64,
         y: actorY
       },
-      data: { label: actor.actorName, iconStyle: actorIconStyle, fontFamily, fontSize, handleOffset: actorHandleOffset },
+      data: { label: actor.actorName, iconStyle: actorIconStyle, fontFamily, fontSize, handleOffset: actorHandleOffset, labelGap: actorLabelGap },
       sourcePosition: Position.Right,
       targetPosition: Position.Right,
       style: {
@@ -648,6 +649,7 @@ export const UseCaseGenerator = () => {
   const [fontFamily, setFontFamily] = useState("SimSun");
   const [fontSize, setFontSize] = useState(16);
   const [actorHandleOffset, setActorHandleOffset] = useState(40);
+  const [actorLabelGap, setActorLabelGap] = useState(3);
   const [includeFontSize, setIncludeFontSize] = useState(12);
   const [collapsedModuleIds, setCollapsedModuleIds] = useState<string[]>([]);
   const nodeTypes = { actor: ActorNode };
@@ -1026,6 +1028,7 @@ export const UseCaseGenerator = () => {
         fontFamily,
         fontSize,
         actorHandleOffset,
+        actorLabelGap,
         usecaseGap,
         showFunctions,
         includeFontSize,
@@ -1036,7 +1039,7 @@ export const UseCaseGenerator = () => {
       setEdges(graph.edges);
       setErrorMessage("");
     },
-    [moduleEllipseSize, functionEllipseSize, functionGap, unifiedFunctionWidth, actorIconStyle, fontFamily, fontSize, actorHandleOffset, usecaseGap, showFunctions, includeFontSize, collapsedModuleIds]
+    [moduleEllipseSize, functionEllipseSize, functionGap, unifiedFunctionWidth, actorIconStyle, fontFamily, fontSize, actorHandleOffset, actorLabelGap, usecaseGap, showFunctions, includeFontSize, collapsedModuleIds]
   );
 
   const handleGenerate = () => {
@@ -1052,6 +1055,7 @@ export const UseCaseGenerator = () => {
     setFunctionEllipseSize({ width: 122, height: 33 });
     setUsecaseGap(180);
     setActorHandleOffset(40);
+    setActorLabelGap(3);
   };
 
   const handleCompactLayout = () => {
@@ -1059,6 +1063,7 @@ export const UseCaseGenerator = () => {
     setFunctionEllipseSize({ width: 80, height: 25 });
     setUsecaseGap(60);
     setActorHandleOffset(20);
+    setActorLabelGap(2);
   };
 
   const handleReset = () => {
@@ -1074,6 +1079,7 @@ export const UseCaseGenerator = () => {
     setFontFamily("SimSun");
     setFontSize(16);
     setActorHandleOffset(40);
+    setActorLabelGap(3);
     setIncludeFontSize(12);
     setCollapsedModuleIds([]);
     setErrorMessage("");
@@ -1114,6 +1120,7 @@ export const UseCaseGenerator = () => {
     fontFamily,
     fontSize,
     actorHandleOffset,
+    actorLabelGap,
     includeFontSize,
     collapsedModuleIds
   ]);
@@ -1370,6 +1377,15 @@ export const UseCaseGenerator = () => {
                     list="uc-offset-presets"
                     value={actorHandleOffset}
                     onChange={(event) => setActorHandleOffset(event.target.value === "" ? 0 : Number(event.target.value))}
+                    style={{ width: "100%", padding: "4px 8px", borderRadius: "4px", border: "1px solid #d1d5db", minHeight: "30px", boxSizing: "border-box" }}
+                  />
+                </label>
+                <label style={{ display: "flex", flexDirection: "column", flex: 1, gap: "4px", fontSize: "12px" }}>
+                  <span style={{ color: "#4b5563" }}>图标文字间隔 (px)</span>
+                  <input
+                    type="number"
+                    value={actorLabelGap}
+                    onChange={(event) => setActorLabelGap(event.target.value === "" ? 0 : Number(event.target.value))}
                     style={{ width: "100%", padding: "4px 8px", borderRadius: "4px", border: "1px solid #d1d5db", minHeight: "30px", boxSizing: "border-box" }}
                   />
                 </label>
