@@ -108,7 +108,7 @@ export const FlowchartGenerator = () => {
   const [errorMessage, setErrorMessage] = useState("");
 
   const [fontFamily, setFontFamily] = useState("SimSun");
-  const [fontSize, setFontSize] = useState(12);
+  const [fontSize, setFontSize] = useState(16);
   const [borderWidth, setBorderWidth] = useState(1);
   const [paddingX, setPaddingX] = useState(15);
   const [paddingY, setPaddingY] = useState(5);
@@ -235,7 +235,7 @@ export const FlowchartGenerator = () => {
 
   const handleResetStyles = () => {
     setFontFamily("SimSun");
-    setFontSize(12);
+    setFontSize(16);
     setBorderWidth(1);
     setPaddingX(15);
     setPaddingY(5);
@@ -331,24 +331,23 @@ export const FlowchartGenerator = () => {
                 >
                   <option value="SimSun">宋体 (SimSun)</option>
                   <option value="Microsoft YaHei">微软雅黑 (YaHei)</option>
-                  <option value="KaiTi">楷体 (KaiTi)</option>
                   <option value="SimHei">黑体 (SimHei)</option>
-                  <option value="Arial">Arial</option>
-                  <option value="Georgia">Georgia</option>
                 </select>
               </label>
 
               <label style={{ display: "flex", flexDirection: "column", gap: "4px", fontSize: "12px" }}>
-                <span>字体大小 (px)</span>
-                <input
-                  type="number"
-                  list="flow-font-size-presets"
-                  min={8}
-                  max={36}
+                <span>字体大小</span>
+                <select
                   value={fontSize}
-                  onChange={(e) => setFontSize(Math.max(8, Number(e.target.value)))}
+                  onChange={(e) => setFontSize(Number(e.target.value))}
                   style={{ padding: "4px 8px", borderRadius: "4px", border: "1px solid #d1d5db" }}
-                />
+                >
+                  <option value={22}>三号 (22px)</option>
+                  <option value={20}>小三 (20px)</option>
+                  <option value={18}>四号 (18px)</option>
+                  <option value={16}>小四 (16px)</option>
+                  <option value={14}>五号 (14px)</option>
+                </select>
               </label>
 
               <label style={{ display: "flex", flexDirection: "column", gap: "4px", fontSize: "12px" }}>

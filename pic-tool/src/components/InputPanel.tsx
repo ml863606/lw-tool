@@ -116,14 +116,14 @@ export const InputPanel = ({
             />
           </label>
           <label>
-            <span>字体大小</span>
+            <span>连接线粗细 (px)</span>
             <input
               type="number"
-              min={12}
-              max={40}
-              value={nodeStyle.fontSize}
+              min={1}
+              max={10}
+              value={nodeStyle.edgeWidth}
               onChange={(event: ChangeEvent<HTMLInputElement>) =>
-                handleStyleFieldChange("fontSize", event.target.value, true)
+                handleStyleFieldChange("edgeWidth", event.target.value, true)
               }
             />
           </label>
@@ -137,10 +137,22 @@ export const InputPanel = ({
             >
               <option value="SimSun">宋体 (SimSun)</option>
               <option value="Microsoft YaHei">微软雅黑 (YaHei)</option>
-              <option value="KaiTi">楷体 (KaiTi)</option>
               <option value="SimHei">黑体 (SimHei)</option>
-              <option value="Arial">Arial</option>
-              <option value="Georgia">Georgia</option>
+            </select>
+          </label>
+          <label>
+            <span>字体大小</span>
+            <select
+              value={nodeStyle.fontSize}
+              onChange={(event: ChangeEvent<HTMLSelectElement>) =>
+                handleStyleFieldChange("fontSize", event.target.value, true)
+              }
+            >
+              <option value={22}>三号 (22px)</option>
+              <option value={20}>小三 (20px)</option>
+              <option value={18}>四号 (18px)</option>
+              <option value={16}>小四 (16px)</option>
+              <option value={14}>五号 (14px)</option>
             </select>
           </label>
           <label>
@@ -191,14 +203,13 @@ export const InputPanel = ({
             />
           </label>
           <label>
-            <span>连接线粗细 (px)</span>
+            <span>模块节点间隔</span>
             <input
               type="number"
-              min={1}
-              max={10}
-              value={nodeStyle.edgeWidth}
+              min={0}
+              value={nodeStyle.moduleGap}
               onChange={(event: ChangeEvent<HTMLInputElement>) =>
-                handleStyleFieldChange("edgeWidth", event.target.value, true)
+                handleStyleFieldChange("moduleGap", event.target.value, true)
               }
             />
           </label>

@@ -33,6 +33,7 @@ export type NodeStyleConfig = {
   layoutDirection: "TB" | "LR";
   functionWidth: number;
   functionGap: number;
+  moduleGap: number;
   unifiedHeight: boolean;
   edgeWidth: number;
 };
@@ -49,6 +50,7 @@ export const defaultNodeStyle: NodeStyleConfig = {
   layoutDirection: "TB",
   functionWidth: 64,
   functionGap: 16,
+  moduleGap: 30,
   unifiedHeight: true,
   edgeWidth: 1
 };

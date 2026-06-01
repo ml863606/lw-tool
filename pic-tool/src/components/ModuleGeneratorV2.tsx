@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
 import { Node, Edge, OnNodesChange, NodeChange, applyNodeChanges, Position } from "reactflow";
 import ELK from "elkjs/lib/elk.bundled.js";
 import { toPng } from "html-to-image";
@@ -37,85 +37,52 @@ type TreeLayoutNode = {
 };
 
 const defaultJson = JSON.stringify({
-  "sys_name": "面向中小餐饮商家的轻量级外卖系统(管理端)",
+  "sys_name": "XXXXXXXXX系统",
   "platform": [
     {
-      "name": "员工管理",
+      "name": "管理员",
       "module": [
-        "添加员工",
-        "修改员工",
-        "查询员工",
-        "员工登录"
+        {
+          "name": "管理员模块1",
+          "sub": [
+            "管理员功能功能1",
+            "管理员功能功能2",
+            "管理员功能功能3",
+            "管理员功能功能4"
+          ]
+        },
+        {
+          "name": "管理员模块2",
+          "sub": [
+            "管理员功能功能21",
+            "管理员功能功能22",
+            "管理员功能功能23",
+            "管理员功能功能24"
+          ]
+        }
       ]
     },
     {
-      "name": "分类管理",
+      "name": "用户",
       "module": [
-        "添加分类",
-        "修改分类",
-        "查询分类"
-      ]
-    },
-    {
-      "name": "菜品管理",
-      "module": [
-        "添加菜品",
-        "修改菜品",
-        "查询菜品",
-        "规格配置",
-        "售卖状态",
-        "菜品图片"
-      ]
-    },
-    {
-      "name": "套餐信息",
-      "module": [
-        "组合配置",
-        "套餐展示"
-      ]
-    },
-    {
-      "name": "订单管理",
-      "module": [
-        "订单详情",
-        "状态流转",
-        "堂食出餐",
-        "条件筛选"
-      ]
-    },
-    {
-      "name": "数据统计",
-      "module": [
-        "营业额统计",
-        "用户统计",
-        "订单统计",
-        "销量排行",
-        "运营报表"
-      ]
-    },
-    {
-      "name": "工作台",
-      "module": [
-        "今日数据",
-        "订单概览",
-        "菜品概览",
-        "套餐概览"
-      ]
-    },
-    {
-      "name": "敏感词管理",
-      "module": [
-        "添加敏感词",
-        "修改敏感词",
-        "查询敏感词",
-        "拦截规则"
-      ]
-    },
-    {
-      "name": "客服管理",
-      "module": [
-        "会话管理",
-        "消息通信"
+        {
+          "name": "用户模块1",
+          "sub": [
+            "用户功能功能1",
+            "用户功能功能2",
+            "用户功能功能3",
+            "用户功能功能4"
+          ]
+        },
+        {
+          "name": "用户模块2",
+          "sub": [
+            "用户功能功能21",
+            "用户功能功能22",
+            "用户功能功能23",
+            "用户功能功能24"
+          ]
+        }
       ]
     }
   ]
@@ -303,7 +270,8 @@ const buildLayoutCompact = async (
 const runLayoutWithGaps = (
   currentNodes: Node<NodeData>[],
   currentEdges: Edge[],
-  gaps: { nodeGapX: number; layerGapY: number; rootGapX: number; columnGapX: number }
+  gaps: { layerGapY: number; rootGapX: number; columnGapX: number },
+  getGapForLevel: (level: number) => number
 ): Node<NodeData>[] => {
   const nodeById = new Map(currentNodes.map((node) => [node.id, node]));
   const childrenById = new Map<string, string[]>();
@@ -322,9 +290,16 @@ const runLayoutWithGaps = (
     inDegreeById.set(edge.target, (inDegreeById.get(edge.target) ?? 0) + 1);
   }
 
+  const nodeIndexMap = new Map(currentNodes.map((node, idx) => [node.id, idx]));
+
+  for (const children of childrenById.values()) {
+    children.sort((a, b) => (nodeIndexMap.get(a) ?? 0) - (nodeIndexMap.get(b) ?? 0));
+  }
+
   // Keep the children order exactly as defined in currentEdges (which matches JSON order)
   const rootIds = currentNodes
     .filter((node) => (inDegreeById.get(node.id) ?? 0) === 0)
+    .sort((a, b) => (nodeIndexMap.get(a.id) ?? 0) - (nodeIndexMap.get(b.id) ?? 0))
     .map((node) => node.id);
 
   if (!rootIds.length) return currentNodes;
@@ -343,9 +318,10 @@ const runLayoutWithGaps = (
     const width = Number(current.style?.width ?? 80);
     const height = Number(current.style?.height ?? 40);
 
+    const currentGap = getGapForLevel(level);
     const childrenWidth =
       children.reduce((sum, child) => sum + child.subtreeWidth, 0) +
-      Math.max(0, children.length - 1) * gaps.nodeGapX;
+      Math.max(0, children.length - 1) * currentGap;
     const subtreeWidth = Math.max(width, childrenWidth);
 
     levelHeights.set(level, Math.max(levelHeights.get(level) ?? 0, height));
@@ -370,14 +346,15 @@ const runLayoutWithGaps = (
     const nodeY = yByLevel.get(tree.level) ?? 40;
     positionById.set(tree.id, { x: nodeX, y: nodeY });
 
+    const currentGap = getGapForLevel(tree.level);
     const childrenWidth =
       tree.children.reduce((sum, child) => sum + child.subtreeWidth, 0) +
-      Math.max(0, tree.children.length - 1) * gaps.nodeGapX;
+      Math.max(0, tree.children.length - 1) * currentGap;
     let childX = leftX + (tree.subtreeWidth - childrenWidth) / 2;
 
     for (const child of tree.children) {
       placeTree(child, childX);
-      childX += child.subtreeWidth + gaps.nodeGapX;
+      childX += child.subtreeWidth + currentGap;
     }
   };
 
@@ -403,24 +380,38 @@ const compactLayout = (
   currentNodes: Node<NodeData>[],
   currentEdges: Edge[]
 ): Node<NodeData>[] => {
-  return runLayoutWithGaps(currentNodes, currentEdges, {
-    nodeGapX: 16, // Super tight sibling gap
-    layerGapY: 80, // Stable layer gap to prevent line deformation
-    rootGapX: 40,
-    columnGapX: 40
-  });
+  return runLayoutWithGaps(
+    currentNodes,
+    currentEdges,
+    {
+      layerGapY: 80,
+      rootGapX: 40,
+      columnGapX: 40
+    },
+    () => 16
+  );
 };
 
 const beautifyLayout = (
   currentNodes: Node<NodeData>[],
-  currentEdges: Edge[]
+  currentEdges: Edge[],
+  style: NodeStyleConfig
 ): Node<NodeData>[] => {
-  return runLayoutWithGaps(currentNodes, currentEdges, {
-    nodeGapX: 40,
-    layerGapY: 80, // Stable layer gap to prevent line deformation
-    rootGapX: 80,
-    columnGapX: 80
-  });
+  return runLayoutWithGaps(
+    currentNodes,
+    currentEdges,
+    {
+      layerGapY: 80,
+      rootGapX: 80,
+      columnGapX: 80
+    },
+    (level) => {
+      if (level === 1) {
+        return style.moduleGap ?? 3;
+      }
+      return style.functionGap;
+    }
+  );
 };
 
 export const ModuleGeneratorV2 = () => {
@@ -442,13 +433,11 @@ export const ModuleGeneratorV2 = () => {
       const graph = treeToGraphCompact(tree, style);
       const layouted = await buildLayoutCompact(graph.nodes, graph.edges, style);
       // Run beautifyLayout on the layouted nodes to ensure they strictly follow the JSON order initially
-      const orderedNodes = beautifyLayout(layouted.nodes, layouted.edges);
+      const orderedNodes = beautifyLayout(layouted.nodes, layouted.edges, style);
       setNodes(orderedNodes);
       setEdges(layouted.edges);
       setErrorMessage("");
     } catch (error) {
-      setNodes([]);
-      setEdges([]);
       setErrorMessage(error instanceof Error ? error.message : "生成失败");
     } finally {
       setGenerating(false);
@@ -457,9 +446,9 @@ export const ModuleGeneratorV2 = () => {
 
   const handleBeautify = useCallback(() => {
     if (!nodes.length) return;
-    const nextNodes = beautifyLayout(nodes, edges);
+    const nextNodes = beautifyLayout(nodes, edges, nodeStyle);
     setNodes(nextNodes);
-  }, [edges, nodes]);
+  }, [edges, nodes, nodeStyle]);
 
   const handleCompact = useCallback(() => {
     if (!nodes.length) return;
@@ -477,20 +466,22 @@ export const ModuleGeneratorV2 = () => {
       ...defaultNodeStyle,
       fontSize: 18
     });
-    void generate(defaultJson, {
-      ...defaultNodeStyle,
-      fontSize: 18
-    });
-  }, [generate]);
+  }, []);
 
   const handleNodeStyleChange = useCallback(
     (nextStyle: NodeStyleConfig) => {
       setNodeStyle(nextStyle);
-      if (!nodes.length) return;
-      void generate(jsonText, nextStyle);
     },
-    [generate, nodes.length, jsonText]
+    []
   );
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      void generate(jsonText, nodeStyle);
+    }, 300);
+
+    return () => clearTimeout(timer);
+  }, [jsonText, nodeStyle, generate]);
 
   const handleNodesChange = useCallback<OnNodesChange>((changes: NodeChange[]) => {
     setNodes((prevNodes) => applyNodeChanges(changes, prevNodes));

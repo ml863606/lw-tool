@@ -705,9 +705,6 @@ export const UseCaseGenerator = () => {
                 <option value="SimSun">宋体 (SimSun)</option>
                 <option value="SimHei">黑体 (SimHei)</option>
                 <option value="Microsoft YaHei">微软雅黑 (YaHei)</option>
-                <option value="KaiTi">楷体 (KaiTi)</option>
-                <option value="NSimSun">新宋体 (NSimSun)</option>
-                <option value="FangSong">仿宋 (FangSong)</option>
               </select>
               <span />
             </label>
@@ -718,11 +715,11 @@ export const UseCaseGenerator = () => {
                 onChange={(event) => setFontSize(Number(event.target.value))}
                 style={{ width: "100%", padding: "4px 8px", borderRadius: "4px", border: "1px solid #d1d5db", minHeight: "30px", boxSizing: "border-box" }}
               >
+                <option value={22}>三号 (22px)</option>
                 <option value={20}>小三 (20px)</option>
                 <option value={18}>四号 (18px)</option>
                 <option value={16}>小四 (16px)</option>
                 <option value={14}>五号 (14px)</option>
-                <option value={12}>小五 (12px)</option>
               </select>
               <span />
             </label>

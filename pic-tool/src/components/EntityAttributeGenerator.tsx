@@ -1744,8 +1744,8 @@ export const EntityAttributeGenerator = () => {
   const [attributeBorderWidth, setAttributeBorderWidth] = useState(1);
   const [entityFontFamily, setEntityFontFamily] = useState("SimSun");
   const [attributeFontFamily, setAttributeFontFamily] = useState("SimSun");
-  const [entityFontSize, setEntityFontSize] = useState(12);
-  const [attributeFontSize, setAttributeFontSize] = useState(12);
+  const [entityFontSize, setEntityFontSize] = useState(16);
+  const [attributeFontSize, setAttributeFontSize] = useState(16);
   const [entityPaddingX, setEntityPaddingX] = useState(10);
   const [entityPaddingY, setEntityPaddingY] = useState(3);
   const [attributePaddingX, setAttributePaddingX] = useState(10);
@@ -2312,8 +2312,8 @@ export const EntityAttributeGenerator = () => {
                   setAttributeBorderWidth(1);
                   setEntityFontFamily("SimSun");
                   setAttributeFontFamily("SimSun");
-                  setEntityFontSize(12);
-                  setAttributeFontSize(12);
+                  setEntityFontSize(16);
+                  setAttributeFontSize(16);
                   setEntityPaddingX(10);
                   setEntityPaddingY(3);
                   setAttributePaddingX(10);
@@ -2369,10 +2369,7 @@ export const EntityAttributeGenerator = () => {
                 >
                   <option value="SimSun">宋体 (SimSun)</option>
                   <option value="Microsoft YaHei">微软雅黑 (YaHei)</option>
-                  <option value="KaiTi">楷体 (KaiTi)</option>
                   <option value="SimHei">黑体 (SimHei)</option>
-                  <option value="Arial">Arial</option>
-                  <option value="Georgia">Georgia</option>
                 </select>
               </label>
               <label style={{ display: "flex", flexDirection: "column", gap: "4px", fontSize: "12px" }}>
@@ -2384,35 +2381,36 @@ export const EntityAttributeGenerator = () => {
                 >
                   <option value="SimSun">宋体 (SimSun)</option>
                   <option value="Microsoft YaHei">微软雅黑 (YaHei)</option>
-                  <option value="KaiTi">楷体 (KaiTi)</option>
                   <option value="SimHei">黑体 (SimHei)</option>
-                  <option value="Arial">Arial</option>
-                  <option value="Georgia">Georgia</option>
                 </select>
               </label>
               <label style={{ display: "flex", flexDirection: "column", gap: "4px", fontSize: "12px" }}>
-                <span>实体字体大小 (px)</span>
-                <input
-                  type="number"
-                  list="ea-font-size-presets"
-                  min={8}
-                  max={36}
+                <span>实体字体大小</span>
+                <select
                   value={entityFontSize}
-                  onChange={(e) => setEntityFontSize(Math.max(8, Number(e.target.value)))}
+                  onChange={(e) => setEntityFontSize(Number(e.target.value))}
                   style={{ padding: "4px 8px", borderRadius: "4px", border: "1px solid #d1d5db" }}
-                />
+                >
+                  <option value={22}>三号 (22px)</option>
+                  <option value={20}>小三 (20px)</option>
+                  <option value={18}>四号 (18px)</option>
+                  <option value={16}>小四 (16px)</option>
+                  <option value={14}>五号 (14px)</option>
+                </select>
               </label>
               <label style={{ display: "flex", flexDirection: "column", gap: "4px", fontSize: "12px" }}>
-                <span>属性字体大小 (px)</span>
-                <input
-                  type="number"
-                  list="ea-font-size-presets"
-                  min={8}
-                  max={36}
+                <span>属性字体大小</span>
+                <select
                   value={attributeFontSize}
-                  onChange={(e) => setAttributeFontSize(Math.max(8, Number(e.target.value)))}
+                  onChange={(e) => setAttributeFontSize(Number(e.target.value))}
                   style={{ padding: "4px 8px", borderRadius: "4px", border: "1px solid #d1d5db" }}
-                />
+                >
+                  <option value={22}>三号 (22px)</option>
+                  <option value={20}>小三 (20px)</option>
+                  <option value={18}>四号 (18px)</option>
+                  <option value={16}>小四 (16px)</option>
+                  <option value={14}>五号 (14px)</option>
+                </select>
               </label>
               <label style={{ display: "flex", flexDirection: "column", gap: "4px", fontSize: "12px" }}>
                 <span>实体横向内边距 (px)</span>

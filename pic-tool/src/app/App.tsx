@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Edge, Node, NodeChange, OnNodesChange, applyNodeChanges } from "reactflow";
 import { toPng } from "html-to-image";
 import { InputPanel } from "../components/InputPanel";
@@ -16,30 +16,51 @@ import { treeToGraph } from "../core/transformer";
 import { defaultNodeStyle, NodeKind, NodeStyleConfig } from "../core/types";
 import { exportToVisio } from "../core/visio-exporter";
 const defaultJson = JSON.stringify({
-  sys_name: "高校毕业生去向跟踪与统计系统",
-  platform: [
+  "sys_name": "XXXXXXXXX系统",
+  "platform": [
     {
-      name: "管理员(PC端)",
-      module: [
-        "登录中心",
+      "name": "管理员",
+      "module": [
         {
-          "name": "基础数据管理",
-          "sub": ["学院管理", "辅导员管理", "专业管理", "去向类型管理"]
+          "name": "管理员模块1",
+          "sub": [
+            "管理员功能功能1",
+            "管理员功能功能2",
+            "管理员功能功能3",
+            "管理员功能功能4"
+          ]
         },
-        "毕业生档案管理",
         {
-          "name": "统计分析",
-          "sub": ["去向率统计", "图表展示", "报表导出"]
+          "name": "管理员模块2",
+          "sub": [
+            "管理员功能功能21",
+            "管理员功能功能22",
+            "管理员功能功能23",
+            "管理员功能功能24"
+          ]
         }
       ]
     },
     {
-      name: "辅导员(PC端)",
-      module: [
-        "登录中心",
+      "name": "用户",
+      "module": [
         {
-          "name": "毕业生档案",
-          "sub": ["信息浏览", "去向更新"]
+          "name": "用户模块1",
+          "sub": [
+            "用户功能功能1",
+            "用户功能功能2",
+            "用户功能功能3",
+            "用户功能功能4"
+          ]
+        },
+        {
+          "name": "用户模块2",
+          "sub": [
+            "用户功能功能21",
+            "用户功能功能22",
+            "用户功能功能23",
+            "用户功能功能24"
+          ]
         }
       ]
     }
@@ -131,7 +152,6 @@ const calcNodeHeight = (label: string, kind: NodeKind): number => {
   return 54;
 };
 
-const NODE_GAP_X = 80;
 const ROOT_GAP_X = 140;
 const LAYER_GAP_Y = 90;
 const COLUMN_GAP_X = 150;
@@ -145,12 +165,22 @@ const getNodeHeight = (node: Node<NodeData>): number => Number(node.style?.heigh
 
 const beautifyLayout = (
   currentNodes: Node<NodeData>[],
-  currentEdges: Edge[]
+  currentEdges: Edge[],
+  style: NodeStyleConfig
 ): Node<NodeData>[] => {
   const nodeById = new Map(currentNodes.map((node) => [node.id, node]));
   const childrenById = new Map<string, string[]>();
   const inDegreeById = new Map<string, number>();
   const levelHeights = new Map<number, number>();
+
+  const getGapForLevel = (level: number): number => {
+    if (level === 1) {
+      // Parents are platforms (level 1), so children are modules (level 2)
+      return style.moduleGap ?? 3;
+    }
+    // All other levels use functionGap
+    return style.functionGap;
+  };
 
   for (const node of currentNodes) {
     childrenById.set(node.id, []);
@@ -167,18 +197,11 @@ const beautifyLayout = (
     inDegreeById.set(edge.target, (inDegreeById.get(edge.target) ?? 0) + 1);
   }
 
+  const nodeIndexMap = new Map(currentNodes.map((node, idx) => [node.id, idx]));
+
   for (const [parentId, children] of childrenById) {
     children.sort((a, b) => {
-      const nodeA = nodeById.get(a);
-      const nodeB = nodeById.get(b);
-      const ax = nodeA?.position.x ?? 0;
-      const bx = nodeB?.position.x ?? 0;
-
-      if (ax !== bx) {
-        return ax - bx;
-      }
-
-      return a.localeCompare(b);
+      return (nodeIndexMap.get(a) ?? 0) - (nodeIndexMap.get(b) ?? 0);
     });
 
     childrenById.set(parentId, children);
@@ -186,7 +209,7 @@ const beautifyLayout = (
 
   const rootIds = currentNodes
     .filter((node) => (inDegreeById.get(node.id) ?? 0) === 0)
-    .sort((a, b) => a.position.x - b.position.x)
+    .sort((a, b) => (nodeIndexMap.get(a.id) ?? 0) - (nodeIndexMap.get(b.id) ?? 0))
     .map((node) => node.id);
 
   if (!rootIds.length) {
@@ -214,9 +237,10 @@ const beautifyLayout = (
     const width = getNodeWidth(current);
     const height = getNodeHeight(current);
 
+    const currentGap = getGapForLevel(level);
     const childrenWidth =
       children.reduce((sum, child) => sum + child.subtreeWidth, 0) +
-      Math.max(0, children.length - 1) * NODE_GAP_X;
+      Math.max(0, children.length - 1) * currentGap;
     const subtreeWidth = Math.max(width, childrenWidth);
 
     levelHeights.set(level, Math.max(levelHeights.get(level) ?? 0, height));
@@ -271,14 +295,15 @@ const beautifyLayout = (
       return;
     }
 
+    const currentGap = getGapForLevel(tree.level);
     const childrenWidth =
       tree.children.reduce((sum, child) => sum + child.subtreeWidth, 0) +
-      Math.max(0, tree.children.length - 1) * NODE_GAP_X;
+      Math.max(0, tree.children.length - 1) * currentGap;
     let childX = leftX + (tree.subtreeWidth - childrenWidth) / 2;
 
     for (const child of tree.children) {
       placeTree(child, childX);
-      childX += child.subtreeWidth + NODE_GAP_X;
+      childX += child.subtreeWidth + currentGap;
     }
   };
 
@@ -322,12 +347,11 @@ export const App = () => {
       const tree = parseModuleTree(input);
       const graph = treeToGraph(tree, style);
       const layouted = await buildLayout(graph.nodes, graph.edges, style);
-      setNodes(layouted.nodes);
+      const beautifiedNodes = beautifyLayout(layouted.nodes, layouted.edges, style);
+      setNodes(beautifiedNodes);
       setEdges(layouted.edges);
       setErrorMessage("");
     } catch (error) {
-      setNodes([]);
-      setEdges([]);
       setErrorMessage(error instanceof Error ? error.message : "生成失败");
     } finally {
       setGenerating(false);
@@ -339,9 +363,9 @@ export const App = () => {
       return;
     }
 
-    const nextNodes = beautifyLayout(nodes, edges);
+    const nextNodes = beautifyLayout(nodes, edges, nodeStyle);
     setNodes(nextNodes);
-  }, [edges, nodes]);
+  }, [edges, nodes, nodeStyle]);
 
   const handleGenerate = useCallback(() => {
     void generate(jsonText, nodeStyle);
@@ -350,21 +374,24 @@ export const App = () => {
   const handleReset = useCallback(() => {
     setJsonText(defaultJson);
     setNodeStyle(defaultNodeStyle);
-    void generate(defaultJson, defaultNodeStyle);
-  }, [generate]);
+  }, []);
 
   const handleNodeStyleChange = useCallback(
     (nextStyle: NodeStyleConfig) => {
       setNodeStyle(nextStyle);
-
-      if (!nodes.length) {
-        return;
-      }
-
-      void generate(jsonText, nextStyle);
     },
-    [generate, nodes.length, jsonText]
+    []
   );
+
+  useEffect(() => {
+    if (activeTab !== "module") return;
+
+    const timer = setTimeout(() => {
+      void generate(jsonText, nodeStyle);
+    }, 300);
+
+    return () => clearTimeout(timer);
+  }, [jsonText, nodeStyle, activeTab, generate]);
 
   const handleNodesChange = useCallback<OnNodesChange>((changes: NodeChange[]) => {
     setNodes((prevNodes) => applyNodeChanges(changes, prevNodes));
