@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+  <title>论文排版助手</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <!-- 引入 Office.js SDK -->
+  <script type="text/javascript" src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+  <!-- 引入现代字体 Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&family=Noto+Sans+SC:wght@300;400;700&display=swap" rel="stylesheet">
+  <!-- 引入自定义样式 -->
+  <link rel="stylesheet" type="text/css" href="taskpane.css" />
+</head>
+<body>
+  <div class="glass-container">
+    <!-- 头部 LOGO 与标题 -->
+    <header class="app-header">
+      <div class="logo-area">
+        <div class="logo-icon">📊</div>
+        <h1>论文排版助手</h1>
+      </div>
+      <p class="tagline">学术级论文排版一键智能优化</p>
+    </header>
+
+    <main class="app-content">
+      <!-- 模块一：三线表格式化 -->
+      <section class="card active" id="sec-threeline">
+        <div class="card-header">
+          <span class="icon">📐</span>
+          <h2>一键三线表</h2>
+        </div>
+        
+        <div class="card-body">
+          <p class="card-desc">自动清除表格所有竖线与水平内线，并设置符合学术规范的顶底粗线与表头细线。</p>
+          
+          <!-- 参数设置表单 -->
+          <div class="form-group">
+            <label for="top-border-width">顶线磅数 (Top Border)</label>
+            <div class="number-input-wrapper">
+              <input type="number" id="top-border-width" min="0.25" max="6.0" step="0.25" value="1.50" />
+              <span class="unit-badge">pt</span>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="header-border-width">表头底线磅数 (Header Bottom)</label>
+            <div class="number-input-wrapper">
+              <input type="number" id="header-border-width" min="0.25" max="6.0" step="0.25" value="0.75" />
+              <span class="unit-badge">pt</span>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="bottom-border-width">底线磅数 (Bottom Border)</label>
+            <div class="number-input-wrapper">
+              <input type="number" id="bottom-border-width" min="0.25" max="6.0" step="0.25" value="1.50" />
+              <span class="unit-badge">pt</span>
+            </div>
+          </div>
+
+          <!-- 应用范围选择 -->
+          <!-- 动作按钮 -->
+          <button id="btn-apply-threeline" class="primary-btn">
+            <span class="btn-text">一键生成三线表</span>
+            <span class="btn-glow"></span>
+          </button>
+        </div>
+      </section>
+
+      <!-- 模块二：图片一键排版 -->
+      <section class="card active" id="sec-image">
+        <div class="card-header">
+          <span class="icon">🖼️</span>
+          <h2>一键设置图片</h2>
+        </div>
+        
+        <div class="card-body">
+          <p class="card-desc">自动调整全文图片尺寸并规范排版，包含对齐方式、图题字体、字号、粗体与上下行距。</p>
+          
+          <!-- 尺寸设置 -->
+          <div class="form-row">
+            <div class="form-group half-width">
+              <label for="img-width">宽度 (cm)</label>
+              <div class="number-input-wrapper">
+                <input type="number" id="img-width" min="1.0" max="30.0" step="0.5" value="10.0" />
+                <span class="unit-badge">cm</span>
+              </div>
+            </div>
+            
+            <div class="form-group half-width">
+              <label for="img-height">高度 (cm)</label>
+              <div class="number-input-wrapper">
+                <input type="number" id="img-height" min="1.0" max="30.0" step="0.5" value="7.5" />
+                <span class="unit-badge">cm</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 锁定纵横比复选框 -->
+          <div class="form-group checkbox-group">
+            <label class="checkbox-label">
+              <input type="checkbox" id="img-lock-ratio" checked />
+              <span class="checkbox-custom"></span>
+              <span>锁定比例缩放 (防止变形)</span>
+            </label>
+          </div>
+
+          <!-- 字体与字号设置 -->
+          <div class="form-row">
+            <div class="form-group half-width">
+              <label for="img-font-name">图题字体</label>
+              <div class="number-input-wrapper">
+                <input type="text" id="img-font-name" value="宋体" style="padding-right: 14px;" />
+              </div>
+            </div>
+            
+            <div class="form-group half-width">
+              <label for="img-font-size">图题字号</label>
+              <div class="select-wrapper">
+                <select id="img-font-size">
+                  <option value="10.5" selected>五号 (10.5pt)</option>
+                  <option value="9.0">小五号 (9pt)</option>
+                  <option value="12.0">小四 (12pt)</option>
+                  <option value="14.0">四号 (14pt)</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- 是否加粗 -->
+          <div class="form-group checkbox-group">
+            <label class="checkbox-label">
+              <input type="checkbox" id="img-bold" />
+              <span class="checkbox-custom"></span>
+              <span>图题文字加粗</span>
+            </label>
+          </div>
+
+          <!-- 位置对齐 -->
+          <div class="form-group">
+            <label for="img-align">对齐位置</label>
+            <div class="select-wrapper">
+              <select id="img-align">
+                <option value="Centered" selected>居中对齐</option>
+                <option value="Left">左对齐</option>
+                <option value="Right">右对齐</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- 距离上下行距 -->
+          <div class="form-row">
+            <div class="form-group half-width">
+              <label for="img-space-before">图片上方距</label>
+              <div class="number-input-wrapper">
+                <input type="number" id="img-space-before" min="0.0" max="10.0" step="0.1" value="0.5" />
+                <span class="unit-badge">行</span>
+              </div>
+            </div>
+            
+            <div class="form-group half-width">
+              <label for="img-space-after">图题下方距</label>
+              <div class="number-input-wrapper">
+                <input type="number" id="img-space-after" min="0.0" max="10.0" step="0.1" value="0.5" />
+                <span class="unit-badge">行</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 动作按钮 -->
+          <button id="btn-apply-images" class="primary-btn" style="margin-top: 10px;">
+            <span class="btn-text">一键设置图片</span>
+            <span class="btn-glow"></span>
+          </button>
+        </div>
+      </section>
+
+      <!-- 模块三：代码一键高亮 -->
+      <section class="card active" id="sec-code">
+        <div class="card-header">
+          <span class="icon">💻</span>
+          <h2>一键代码高亮</h2>
+        </div>
+        
+        <div class="card-body">
+          <p class="card-desc">自动高亮并格式化 Word 文档中的代码，让论文代码段规范、美观并带框呈现。</p>
+          
+          <!-- 动作按钮行 -->
+          <div class="button-row">
+            <button id="btn-read-code" class="action-btn-outline">载入并高亮</button>
+            <button id="btn-replace-code" class="action-btn-outline">替换原文</button>
+          </div>
+
+          <!-- 切换语言行 -->
+          <div class="lang-row">
+            <span class="lang-label">切换编程语言</span>
+            <div class="select-wrapper lang-select-wrapper">
+              <select id="code-lang">
+                <option value="auto">自动 / 其它</option>
+                <option value="javascript">javascript</option>
+                <option value="java">java</option>
+                <option value="python" selected>python</option>
+                <option value="cpp">cpp</option>
+                <option value="sql">sql</option>
+                <option value="html">html/xml</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- 代码编辑与高级设置 (折叠区) -->
+          <details class="code-details" open>
+            <summary class="details-summary">📝 编辑代码与高级设置</summary>
+            
+            <!-- 代码编辑文本框 -->
+            <div class="form-group" style="margin-top: 10px;">
+              <label for="code-input">代码编辑</label>
+              <textarea id="code-input" placeholder="在文档中选中代码后点击「载入并高亮」，或直接在此处输入/粘贴代码..."></textarea>
+            </div>
+
+            <!-- 字体大小与主题设置 -->
+            <div class="form-row">
+              <div class="form-group half-width">
+                <label for="code-theme">高亮主题</label>
+                <div class="select-wrapper">
+                  <select id="code-theme">
+                    <option value="light" selected>GitHub (浅色)</option>
+                    <option value="dark">Monokai (深色)</option>
+                  </select>
+                </div>
+              </div>
+              
+              <div class="form-group half-width">
+                <label for="code-font-size">代码字号</label>
+                <div class="select-wrapper">
+                  <select id="code-font-size">
+                    <option value="9.0">小五号 (9pt)</option>
+                    <option value="10.0">五号 (10pt)</option>
+                    <option value="10.5" selected>10.5pt (推荐)</option>
+                    <option value="12.0">小四 (12pt)</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div class="form-group checkbox-group" style="margin-bottom: 5px;">
+              <label class="checkbox-label">
+                <input type="checkbox" id="code-border-bg" checked />
+                <span class="checkbox-custom"></span>
+                <span>包含左侧行号与底色边框</span>
+              </label>
+            </div>
+          </details>
+
+          <!-- 效果预览区域 -->
+          <div class="preview-title">
+            <span>✨ 实时排版效果预览</span>
+          </div>
+          <div id="code-preview"></div>
+        </div>
+      </section>
+
+      <!-- 提示状态区域 -->
+      <div id="status-toast" class="toast hidden">
+        <span class="toast-icon">✨</span>
+        <span id="status-message" class="toast-text">格式化成功!</span>
+      </div>
+    </main>
+
+    <footer class="app-footer">
+      <p>Word 论文排版插件 v1.0.0</p>
+    </footer>
+  </div>
+
+  <!-- 引入主逻辑脚本 -->
+  <script type="module" src="taskpane.js"></script>
+</body>
+</html>
