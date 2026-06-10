@@ -1,0 +1,109 @@
+meta:
+  profile: engineering-review
+  theme: tech-blue
+  layout: horizontal
+  title: "Tech-Blue Enterprise Network Topology"
+  description: "High-availability application server cluster with perimeter firewall security and private database subnet."
+  routing: orthogonal
+
+modules:
+  - id: perimeter
+    label: "Perimeter Zone"
+    color: $primaryLight
+  - id: internal
+    label: "Internal Core Zone"
+    color: $surface
+  - id: database_subnet
+    label: "Private Database Subnet"
+    color: $accent
+
+nodes:
+  - id: firewall
+    label: "Perimeter Firewall"
+    type: firewall
+    module: perimeter
+    size: large
+
+  - id: coreswitch
+    label: "Core Switch"
+    type: service
+    module: internal
+    size: large
+
+  - id: app1
+    label: "App Server 01"
+    type: server
+    module: internal
+    size: medium
+
+  - id: app2
+    label: "App Server 02"
+    type: server
+    module: internal
+    size: medium
+
+  - id: db
+    label: "Primary Database\n(PostgreSQL)"
+    type: database
+    module: database_subnet
+    size: large
+    network:
+      cidr: "10.0.30.0/24"
+
+edges:
+  - from: firewall
+    to: coreswitch
+    type: primary
+    label: "VLAN 10 (Trunk)"
+    srcInterface: "port2 (Internal)"
+    dstInterface: "ge-0/0/1"
+    labelPosition: center
+    labelOffset:
+      x: 0
+      y: -18
+
+  - from: coreswitch
+    to: app1
+    type: primary
+    label: "VLAN 20 (App)"
+    srcInterface: "ge-0/0/2"
+    dstInterface: "eth0"
+    labelPosition: center
+    labelOffset:
+      x: -12
+      y: -18
+
+  - from: coreswitch
+    to: app2
+    type: primary
+    label: "VLAN 20 (App)"
+    srcInterface: "ge-0/0/3"
+    dstInterface: "eth0"
+    labelPosition: center
+    labelOffset:
+      x: 12
+      y: -18
+
+  - from: app1
+    to: db
+    type: data
+    label: "VLAN 30 (DB)"
+    srcInterface: "eth1"
+    dstInterface: "port1 (db)"
+    ip: "10.0.30.10"
+    labelPosition: center
+    labelOffset:
+      x: -12
+      y: 18
+
+  - from: app2
+    to: db
+    type: data
+    label: "VLAN 30 (DB)"
+    srcInterface: "eth1"
+    dstInterface: "port2 (db)"
+    ip: "10.0.30.11"
+    labelPosition: center
+    labelOffset:
+      x: 12
+      y: 18
