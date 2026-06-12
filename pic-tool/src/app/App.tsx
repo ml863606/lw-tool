@@ -6,8 +6,10 @@ import { DiagramCanvas } from "../components/DiagramCanvas";
 import { SqlTableGenerator } from "../components/SqlTableGenerator";
 import { UseCaseGenerator } from "../components/UseCaseGenerator";
 import { ErGenerator } from "../components/ErGenerator";
+import { ErDtoGenerator } from "../components/ErDtoGenerator";
 import { EntityAttributeGenerator } from "../components/EntityAttributeGenerator";
 import { FlowchartGenerator } from "../components/FlowchartGenerator";
+import { SequenceDiagramGenerator } from "../components/SequenceDiagramGenerator";
 import { ModuleGeneratorV2 } from "../components/ModuleGeneratorV2";
 import { Toolbar } from "../components/Toolbar";
 import { buildLayout } from "../core/layout";
@@ -73,7 +75,7 @@ type NodeData = {
   kind: NodeKind;
 };
 
-type GeneratorTab = "module" | "module2" | "usecase" | "table" | "er" | "ea" | "flowchart";
+type GeneratorTab = "module" | "module2" | "usecase" | "table" | "er" | "erDto" | "ea" | "flowchart" | "sequence";
 
 const TAB_ICONS: Record<GeneratorTab, JSX.Element> = {
   module: (
@@ -104,6 +106,12 @@ const TAB_ICONS: Record<GeneratorTab, JSX.Element> = {
       <path d="M10 12h4"/>
     </svg>
   ),
+  erDto: (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#14b8a6" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="3" y="4" width="7" height="6" rx="1"/><path d="M17.5 4 22 8.5 17.5 13 13 8.5Z"/>
+      <ellipse cx="7" cy="18" rx="4" ry="2.5"/><path d="M10 7h3M15 13l-5 4"/>
+    </svg>
+  ),
   ea: (
     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#ef4444" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <ellipse cx="12" cy="12" rx="10" ry="6"/><circle cx="12" cy="12" r="2" fill="#ef4444" stroke="none"/>
@@ -116,6 +124,13 @@ const TAB_ICONS: Record<GeneratorTab, JSX.Element> = {
       <path d="M12 7v4m0 2v4M5 9H3a1 1 0 0 0-1 1v4a1 1 0 0 0 1 1h2m14-6h2a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-2"/>
       <path d="M5 12h4M15 12h4" strokeDasharray="2 2"/>
     </svg>
+  ),
+  sequence: (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#7c3aed" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="3" y="3" width="5" height="4" rx="1"/><rect x="16" y="3" width="5" height="4" rx="1"/>
+      <path d="M5.5 7v14M18.5 7v14M7 11h10"/><path d="m14 8 3 3-3 3"/>
+      <path d="M17 17H6"/><path d="m9 14-3 3 3 3"/>
+    </svg>
   )
 };
 
@@ -125,8 +140,10 @@ const TAB_ITEMS: Array<{ key: GeneratorTab; label: string }> = [
   { key: "usecase", label: "用例图" },
   { key: "table", label: "三线表生成" },
   { key: "er", label: "ER图生成" },
+  { key: "erDto", label: "ER-DTO" },
   { key: "ea", label: "实体属性图" },
-  { key: "flowchart", label: "流程图生成" }
+  { key: "flowchart", label: "流程图生成" },
+  { key: "sequence", label: "时序图生成" }
 ];
 
 type TreeLayoutNode = {
@@ -510,8 +527,12 @@ export const App = () => {
         <UseCaseGenerator />
       ) : activeTab === "ea" ? (
         <EntityAttributeGenerator />
+      ) : activeTab === "erDto" ? (
+        <ErDtoGenerator />
       ) : activeTab === "flowchart" ? (
         <FlowchartGenerator />
+      ) : activeTab === "sequence" ? (
+        <SequenceDiagramGenerator />
       ) : (
         <ErGenerator />
       )}

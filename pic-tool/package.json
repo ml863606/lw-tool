@@ -12,6 +12,7 @@
     "docx": "^9.6.1",
     "elkjs": "^0.9.3",
     "html-to-image": "^1.11.11",
+    "mermaid": "^11.15.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "reactflow": "^11.11.4",
