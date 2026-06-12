@@ -2,6 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toPng } from "html-to-image";
 import mermaid from "mermaid";
 
+type TextOffset = { x: number; y: number };
+type TextOffsetMap = Record<string, TextOffset>;
+
 const defaultSequenceDiagram = `sequenceDiagram
     participant U as 用户
     participant W as Web前端
@@ -36,6 +39,11 @@ const fontSizeOptions = [
   { label: "小五 (12px)", value: 12 }
 ];
 
+const BASE_SEQUENCE_ROW_GAP = 40;
+const DEFAULT_TEXT_LINE_GAP = 0;
+const MESSAGE_TEXT_LINE_GAP = 8;
+const CONTROL_TEXT_LINE_GAP = 8;
+
 const getErrorMessage = (error: unknown) => {
   if (error instanceof Error) {
     return error.message;
@@ -48,6 +56,121 @@ const getErrorMessage = (error: unknown) => {
   return "时序图解析或渲染失败";
 };
 
+const readNumberAttr = (element: Element, name: string): number | null => {
+  const value = element.getAttribute(name);
+  if (value === null) {
+    return null;
+  }
+
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
+};
+
+const writeNumberAttr = (element: Element, name: string, value: number) => {
+  element.setAttribute(name, String(Math.round(value * 100) / 100));
+};
+
+const applyTextOffset = (text: Element, offset: TextOffset | undefined) => {
+  if (!offset) {
+    return;
+  }
+
+  const x = readNumberAttr(text, "x");
+  const y = readNumberAttr(text, "y");
+  if (x !== null) {
+    writeNumberAttr(text, "x", x + offset.x);
+  }
+  if (y !== null) {
+    writeNumberAttr(text, "y", y + offset.y);
+  }
+
+  text.querySelectorAll("tspan").forEach((tspan) => {
+    const tspanX = readNumberAttr(tspan, "x");
+    const tspanY = readNumberAttr(tspan, "y");
+    if (tspanX !== null) {
+      writeNumberAttr(tspan, "x", tspanX + offset.x);
+    }
+    if (tspanY !== null) {
+      writeNumberAttr(tspan, "y", tspanY + offset.y);
+    }
+  });
+};
+
+const markEditableText = (text: Element, key: string, offsets: TextOffsetMap) => {
+  text.setAttribute("data-sequence-text-key", key);
+  text.setAttribute("tabindex", "0");
+  text.setAttribute("role", "button");
+  applyTextOffset(text, offsets[key]);
+};
+
+const postProcessMessageTextSvg = (svg: string, fontSize: number, offsets: TextOffsetMap): string => {
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(svg, "image/svg+xml");
+
+  if (doc.querySelector("parsererror")) {
+    return svg;
+  }
+
+  const root = doc.documentElement;
+  const messageLines = Array.from(root.querySelectorAll("line.messageLine0, line.messageLine1"));
+  const messageTexts = Array.from(root.querySelectorAll("text.messageText"));
+
+  messageTexts.forEach((text, index) => {
+    const line = messageLines[index];
+    const lineY = line ? readNumberAttr(line, "y1") : null;
+    if (lineY === null) {
+      return;
+    }
+
+    const textY = lineY - fontSize - MESSAGE_TEXT_LINE_GAP;
+    writeNumberAttr(text, "y", textY);
+    text.querySelectorAll("tspan").forEach((tspan) => writeNumberAttr(tspan, "y", textY));
+    markEditableText(text, `messageText:${index}`, offsets);
+  });
+
+  Array.from(root.querySelectorAll("text.labelText")).forEach((text, index) => {
+    markEditableText(text, `labelText:${index}`, offsets);
+  });
+
+  Array.from(root.querySelectorAll('g[data-et="control-structure"]')).forEach((group) => {
+    const horizontalLoopLineYs = Array.from(group.querySelectorAll("line.loopLine"))
+      .map((line) => {
+        const y1 = readNumberAttr(line, "y1");
+        const y2 = readNumberAttr(line, "y2");
+        return y1 !== null && y2 !== null && Math.abs(y1 - y2) < 0.01 ? y1 : null;
+      })
+      .filter((value): value is number => value !== null);
+
+    if (horizontalLoopLineYs.length === 0) {
+      return;
+    }
+
+    Array.from(group.querySelectorAll("text.loopText, text.sectionTitle")).forEach((text) => {
+      const currentY = readNumberAttr(text, "y");
+      if (currentY === null) {
+        return;
+      }
+
+      const nearestLineY = horizontalLoopLineYs.reduce((nearest, lineY) => {
+        return Math.abs(lineY - currentY) < Math.abs(nearest - currentY) ? lineY : nearest;
+      }, horizontalLoopLineYs[0]);
+      const textY = nearestLineY - CONTROL_TEXT_LINE_GAP;
+      writeNumberAttr(text, "y", textY);
+      text.querySelectorAll("tspan").forEach((tspan) => writeNumberAttr(tspan, "y", textY));
+    });
+  });
+
+  Array.from(root.querySelectorAll("text.loopText")).forEach((text, index) => {
+    markEditableText(text, `loopText:${index}`, offsets);
+  });
+
+  Array.from(root.querySelectorAll("text.sectionTitle")).forEach((text, index) => {
+    markEditableText(text, `sectionTitle:${index}`, offsets);
+  });
+
+  return new XMLSerializer().serializeToString(root);
+};
+
 export const SequenceDiagramGenerator = () => {
   const [mermaidText, setMermaidText] = useState(defaultSequenceDiagram);
   const [svgMarkup, setSvgMarkup] = useState("");
@@ -56,6 +179,10 @@ export const SequenceDiagramGenerator = () => {
   const [fontSize, setFontSize] = useState(16);
   const [branchGap, setBranchGap] = useState(80);
   const [rowGap, setRowGap] = useState(40);
+  const [textLineGap, setTextLineGap] = useState(DEFAULT_TEXT_LINE_GAP);
+  const [textOffsets, setTextOffsets] = useState<TextOffsetMap>({});
+  const [selectedTextKey, setSelectedTextKey] = useState<string | null>(null);
+  const svgWrapRef = useRef<HTMLDivElement | null>(null);
   const renderSeqRef = useRef(0);
 
   const mermaidConfig = useMemo(
@@ -102,7 +229,7 @@ export const SequenceDiagramGenerator = () => {
         },
         sequence: {
           actorMargin: branchGap,
-          messageMargin: rowGap,
+          messageMargin: BASE_SEQUENCE_ROW_GAP,
           boxMargin: 10,
           boxTextMargin: 6,
           actorFontFamily: fontFamily,
@@ -116,7 +243,7 @@ export const SequenceDiagramGenerator = () => {
         }
       };
     },
-    [branchGap, fontFamily, fontSize, rowGap]
+    [branchGap, fontFamily, fontSize]
   );
 
   const renderSequenceDiagram = useCallback(async () => {
@@ -127,12 +254,13 @@ export const SequenceDiagramGenerator = () => {
       mermaid.mermaidAPI.globalReset();
       mermaid.initialize(mermaidConfig);
       const { svg } = await mermaid.render(`sequence-diagram-${Date.now()}-${currentSeq}`, mermaidText);
+      const processedSvg = postProcessMessageTextSvg(svg, fontSize, textOffsets);
 
       if (renderSeqRef.current !== currentSeq) {
         return;
       }
 
-      setSvgMarkup(svg);
+      setSvgMarkup(processedSvg);
       setErrorMessage("");
     } catch (error) {
       if (renderSeqRef.current !== currentSeq) {
@@ -142,7 +270,21 @@ export const SequenceDiagramGenerator = () => {
       setSvgMarkup("");
       setErrorMessage(getErrorMessage(error));
     }
-  }, [mermaidConfig, mermaidText]);
+  }, [fontSize, mermaidConfig, mermaidText, textOffsets]);
+
+  useEffect(() => {
+    const root = svgWrapRef.current;
+    if (!root) {
+      return;
+    }
+
+    root.querySelectorAll("[data-sequence-text-key]").forEach((element) => {
+      element.classList.toggle(
+        "sequence-text-selected",
+        element.getAttribute("data-sequence-text-key") === selectedTextKey
+      );
+    });
+  }, [selectedTextKey, svgMarkup]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -157,6 +299,9 @@ export const SequenceDiagramGenerator = () => {
     setFontSize(16);
     setBranchGap(80);
     setRowGap(40);
+    setTextLineGap(DEFAULT_TEXT_LINE_GAP);
+    setTextOffsets({});
+    setSelectedTextKey(null);
   };
 
   const handleResetExample = () => {
@@ -181,6 +326,45 @@ export const SequenceDiagramGenerator = () => {
     link.href = dataUrl;
     link.click();
   }, [svgMarkup]);
+
+  const handleSvgTextClick = useCallback((event: React.MouseEvent<HTMLDivElement>) => {
+    const target = event.target instanceof Element ? event.target.closest("[data-sequence-text-key]") : null;
+    const key = target?.getAttribute("data-sequence-text-key") ?? null;
+    setSelectedTextKey(key);
+    svgWrapRef.current?.focus();
+  }, []);
+
+  const handleTextNudge = useCallback(
+    (event: React.KeyboardEvent<HTMLDivElement>) => {
+      if (!selectedTextKey || !event.shiftKey) {
+        return;
+      }
+
+      const deltaByKey: Record<string, TextOffset> = {
+        ArrowUp: { x: 0, y: -1 },
+        ArrowDown: { x: 0, y: 1 },
+        ArrowLeft: { x: -1, y: 0 },
+        ArrowRight: { x: 1, y: 0 }
+      };
+      const delta = deltaByKey[event.key];
+      if (!delta) {
+        return;
+      }
+
+      event.preventDefault();
+      setTextOffsets((current) => {
+        const previous = current[selectedTextKey] ?? { x: 0, y: 0 };
+        return {
+          ...current,
+          [selectedTextKey]: {
+            x: previous.x + delta.x,
+            y: previous.y + delta.y
+          }
+        };
+      });
+    },
+    [selectedTextKey]
+  );
 
   return (
     <>
@@ -224,7 +408,7 @@ export const SequenceDiagramGenerator = () => {
             <div className="sequence-style-grid">
               <label>
                 <span>字体</span>
-                <select value={fontFamily} onChange={(event) => setFontFamily(event.target.value)}>
+                <select value={fontFamily} onChange={(event) => setFontFamily(event.target.value)} disabled>
                   {fontOptions.map((option) => (
                     <option key={option.value} value={option.value}>
                       {option.label}
@@ -253,6 +437,7 @@ export const SequenceDiagramGenerator = () => {
                   max={260}
                   value={branchGap}
                   onChange={(event) => setBranchGap(Math.max(20, Number(event.target.value) || 20))}
+                  disabled
                 />
               </label>
 
@@ -265,6 +450,20 @@ export const SequenceDiagramGenerator = () => {
                   max={160}
                   value={rowGap}
                   onChange={(event) => setRowGap(Math.max(10, Number(event.target.value) || 10))}
+                  disabled
+                />
+              </label>
+
+              <label className="sequence-full-field">
+                <span>字体到下方连接线距离 (px)</span>
+                <input
+                  type="number"
+                  list="sequence-text-line-gap-presets"
+                  min={0}
+                  max={80}
+                  value={textLineGap}
+                  onChange={(event) => setTextLineGap(Math.max(0, Number(event.target.value) || 0))}
+                  disabled
                 />
               </label>
             </div>
@@ -275,8 +474,12 @@ export const SequenceDiagramGenerator = () => {
         <section className="canvas-panel sequence-canvas-panel" id="sequence-export-target">
           {svgMarkup ? (
             <div
+              ref={svgWrapRef}
               className="sequence-svg-wrap"
               style={{ fontFamily, fontSize: `${fontSize}px` }}
+              tabIndex={0}
+              onClick={handleSvgTextClick}
+              onKeyDown={handleTextNudge}
               dangerouslySetInnerHTML={{ __html: svgMarkup }}
             />
           ) : (
@@ -302,6 +505,14 @@ export const SequenceDiagramGenerator = () => {
         <option value="60" />
         <option value="80" />
         <option value="100" />
+      </datalist>
+      <datalist id="sequence-text-line-gap-presets">
+        <option value="0" />
+        <option value="2" />
+        <option value="4" />
+        <option value="6" />
+        <option value="8" />
+        <option value="12" />
       </datalist>
     </>
   );

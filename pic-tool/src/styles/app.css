@@ -1076,6 +1076,20 @@ body,
   display: block;
 }
 
+.sequence-svg-wrap:focus {
+  outline: none;
+}
+
+.sequence-svg-wrap [data-sequence-text-key] {
+  cursor: move;
+}
+
+.sequence-svg-wrap .sequence-text-selected {
+  stroke: #2563eb !important;
+  stroke-width: 1px !important;
+  paint-order: stroke fill;
+}
+
 .sequence-style-panel {
   margin-top: 16px;
   padding-top: 12px;
