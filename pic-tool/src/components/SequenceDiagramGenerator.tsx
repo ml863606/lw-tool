@@ -55,43 +55,68 @@ export const SequenceDiagramGenerator = () => {
   const [fontFamily, setFontFamily] = useState("SimSun");
   const [fontSize, setFontSize] = useState(16);
   const [branchGap, setBranchGap] = useState(80);
+  const [rowGap, setRowGap] = useState(40);
   const renderSeqRef = useRef(0);
 
   const mermaidConfig = useMemo(
-    () => ({
-      startOnLoad: false,
-      securityLevel: "loose" as const,
-      theme: "base" as const,
-      themeVariables: {
-        background: "#ffffff",
-        primaryColor: "#ffffff",
-        primaryBorderColor: "#111827",
-        primaryTextColor: "#111827",
-        actorBkg: "#ffffff",
-        actorBorder: "#111827",
-        actorTextColor: "#111827",
-        actorLineColor: "#111827",
-        signalColor: "#111827",
-        signalTextColor: "#111827",
-        labelBoxBkgColor: "#ffffff",
-        labelBoxBorderColor: "#111827",
-        labelTextColor: "#111827",
-        loopTextColor: "#111827",
-        noteBkgColor: "#fff7cc",
-        noteBorderColor: "#111827",
-        noteTextColor: "#111827",
-        fontFamily,
-        fontSize: `${fontSize}px`
-      },
-      sequence: {
-        actorMargin: branchGap,
-        messageMargin: 40,
-        boxMargin: 10,
-        mirrorActors: true,
-        useMaxWidth: false
-      }
-    }),
-    [branchGap, fontFamily, fontSize]
+    () => {
+      const fontSizePx = `${fontSize}px`;
+
+      return {
+        startOnLoad: false,
+        securityLevel: "loose" as const,
+        theme: "base" as const,
+        themeCSS: `
+          .sequence text,
+          .sequenceDiagram text,
+          .actor,
+          .messageText,
+          .noteText,
+          .loopText,
+          .labelText,
+          .sectionTitle {
+            font-family: ${fontFamily} !important;
+            font-size: ${fontSizePx} !important;
+          }
+        `,
+        themeVariables: {
+          background: "#ffffff",
+          primaryColor: "#ffffff",
+          primaryBorderColor: "#111827",
+          primaryTextColor: "#111827",
+          actorBkg: "#ffffff",
+          actorBorder: "#111827",
+          actorTextColor: "#111827",
+          actorLineColor: "#111827",
+          signalColor: "#111827",
+          signalTextColor: "#111827",
+          labelBoxBkgColor: "#ffffff",
+          labelBoxBorderColor: "#111827",
+          labelTextColor: "#111827",
+          loopTextColor: "#111827",
+          noteBkgColor: "#fff7cc",
+          noteBorderColor: "#111827",
+          noteTextColor: "#111827",
+          fontFamily,
+          fontSize: fontSizePx
+        },
+        sequence: {
+          actorMargin: branchGap,
+          messageMargin: rowGap,
+          boxMargin: 10,
+          boxTextMargin: 6,
+          actorFontFamily: fontFamily,
+          actorFontSize: fontSizePx,
+          messageFontFamily: fontFamily,
+          messageFontSize: fontSizePx,
+          noteFontFamily: fontFamily,
+          noteFontSize: fontSizePx,
+          mirrorActors: true,
+          useMaxWidth: false
+        }
+      };
+    },
+    [branchGap, fontFamily, fontSize, rowGap]
   );
 
   const renderSequenceDiagram = useCallback(async () => {
@@ -99,6 +124,7 @@ export const SequenceDiagramGenerator = () => {
     renderSeqRef.current = currentSeq;
 
     try {
+      mermaid.mermaidAPI.globalReset();
       mermaid.initialize(mermaidConfig);
       const { svg } = await mermaid.render(`sequence-diagram-${Date.now()}-${currentSeq}`, mermaidText);
 
@@ -121,7 +147,7 @@ export const SequenceDiagramGenerator = () => {
   useEffect(() => {
     const timer = window.setTimeout(() => {
       void renderSequenceDiagram();
-    }, 250);
+    }, 100);
 
     return () => window.clearTimeout(timer);
   }, [renderSequenceDiagram]);
@@ -130,6 +156,7 @@ export const SequenceDiagramGenerator = () => {
     setFontFamily("SimSun");
     setFontSize(16);
     setBranchGap(80);
+    setRowGap(40);
   };
 
   const handleResetExample = () => {
@@ -217,8 +244,8 @@ export const SequenceDiagramGenerator = () => {
                 </select>
               </label>
 
-              <label className="sequence-full-field">
-                <span>每一分支之间留白距离 (px)</span>
+              <label>
+                <span>横向分支间距 (px)</span>
                 <input
                   type="number"
                   list="sequence-branch-gap-presets"
@@ -226,6 +253,18 @@ export const SequenceDiagramGenerator = () => {
                   max={260}
                   value={branchGap}
                   onChange={(event) => setBranchGap(Math.max(20, Number(event.target.value) || 20))}
+                />
+              </label>
+
+              <label>
+                <span>纵向每行间距 (px)</span>
+                <input
+                  type="number"
+                  list="sequence-row-gap-presets"
+                  min={10}
+                  max={160}
+                  value={rowGap}
+                  onChange={(event) => setRowGap(Math.max(10, Number(event.target.value) || 10))}
                 />
               </label>
             </div>
@@ -255,6 +294,14 @@ export const SequenceDiagramGenerator = () => {
         <option value="100" />
         <option value="120" />
         <option value="160" />
+      </datalist>
+      <datalist id="sequence-row-gap-presets">
+        <option value="20" />
+        <option value="30" />
+        <option value="40" />
+        <option value="60" />
+        <option value="80" />
+        <option value="100" />
       </datalist>
     </>
   );
