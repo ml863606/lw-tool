@@ -10,6 +10,8 @@ type InputPanelProps = {
   onNodeStyleChange: (next: NodeStyleConfig) => void;
   collapsedNodePaths: string[];
   onCollapsedNodePathsChange: (paths: string[]) => void;
+  hiddenNodePaths?: string[];
+  onHiddenNodePathsChange?: (paths: string[]) => void;
 };
 
 const updateTreeNode = (
@@ -64,7 +66,9 @@ export const InputPanel = ({
   nodeStyle,
   onNodeStyleChange,
   collapsedNodePaths,
-  onCollapsedNodePathsChange
+  onCollapsedNodePathsChange,
+  hiddenNodePaths = [],
+  onHiddenNodePathsChange
 }: InputPanelProps) => {
   const handleStyleFieldChange = (
     field: keyof NodeStyleConfig,
@@ -194,6 +198,7 @@ export const InputPanel = ({
       const isCollapsed = collapsedNodePaths.includes(nodePath);
       const hasChildren = node.children && node.children.length > 0;
       const isSystem = node.kind === "system" || !currentPath;
+      const isHidden = hiddenNodePaths.includes(nodePath);
 
       let icon = "📄";
 
@@ -233,17 +238,37 @@ export const InputPanel = ({
         return (
           <div className="outline-actions" onClick={(e) => e.stopPropagation()}>
             {!isEditing && (
-              <button
-                type="button"
-                className="outline-action-btn"
-                onClick={() => {
-                  setEditingPath(nodePath);
-                  setEditingValue(node.name);
-                }}
-                title="重命名"
-              >
-                ✏️
-              </button>
+              <>
+                {!isSystem && (
+                  <button
+                    type="button"
+                    className="outline-action-btn"
+                    onClick={() => {
+                      if (onHiddenNodePathsChange) {
+                        onHiddenNodePathsChange(
+                          isHidden
+                            ? hiddenNodePaths.filter(p => p !== nodePath)
+                            : [...hiddenNodePaths, nodePath]
+                        );
+                      }
+                    }}
+                    title={isHidden ? "亮显节点" : "隐藏节点"}
+                  >
+                    {isHidden ? "🙈" : "👁️"}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="outline-action-btn"
+                  onClick={() => {
+                    setEditingPath(nodePath);
+                    setEditingValue(node.name);
+                  }}
+                  title="重命名"
+                >
+                  ✏️
+                </button>
+              </>
             )}
             {isSystem && (
               <button
@@ -303,7 +328,7 @@ export const InputPanel = ({
         return (
           <div key={nodePath} className="outline-module-item">
             <div
-              className="outline-system-title outline-node-row node-sys-name"
+              className={`outline-system-title outline-node-row node-sys-name ${isHidden ? "node-hidden" : ""}`}
               onDoubleClick={(e) => {
                 e.stopPropagation();
                 setEditingPath(nodePath);
@@ -341,7 +366,7 @@ export const InputPanel = ({
                 setEditingPath(nodePath);
                 setEditingValue(node.name);
               }}
-              className={`outline-module-header outline-node-row ${headerClass} ${isCollapsed ? "collapsed" : "expanded"}`}
+              className={`outline-module-header outline-node-row ${headerClass} ${isCollapsed ? "collapsed" : "expanded"} ${isHidden ? "node-hidden" : ""}`}
               style={{ display: "flex", alignItems: "center" }}
             >
               <span style={{ display: "inline-block", transform: isCollapsed ? "rotate(-90deg)" : "none", transition: "transform 0.15s", marginRight: "4px" }}>
@@ -368,7 +393,7 @@ export const InputPanel = ({
       return (
         <div
           key={nodePath}
-          className="outline-function-item outline-node-row node-sub"
+          className={`outline-function-item outline-node-row node-sub ${isHidden ? "node-hidden" : ""}`}
           style={{ marginLeft: "8px", paddingLeft: "8px" }}
           onDoubleClick={(e) => {
             e.stopPropagation();

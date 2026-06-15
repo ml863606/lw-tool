@@ -347,9 +347,29 @@ const beautifyLayout = (
   });
 };
 
+const filterHiddenNodes = (
+  node: any,
+  hiddenPaths: string[],
+  currentPath: string = ""
+): any | null => {
+  const nodePath = currentPath ? `${currentPath}/${node.name}` : node.name;
+  if (hiddenPaths.includes(nodePath)) {
+    return null;
+  }
+  return {
+    ...node,
+    children: node.children
+      ? node.children
+          .map((child: any) => filterHiddenNodes(child, hiddenPaths, nodePath))
+          .filter((child: any): child is any => child !== null)
+      : undefined
+  };
+};
+
 export const App = () => {
   const [jsonText, setJsonText] = useState(defaultJson);
   const [collapsedNodePaths, setCollapsedNodePaths] = useState<string[]>([]);
+  const [hiddenNodePaths, setHiddenNodePaths] = useState<string[]>([]);
   const [nodes, setNodes] = useState<Node<NodeData>[]>([]);
   const [edges, setEdges] = useState<Edge[]>([]);
   const [errorMessage, setErrorMessage] = useState("");
@@ -363,8 +383,8 @@ export const App = () => {
 
     try {
       const tree = parseModuleTree(input);
-      const filteredTree = tree;
-      const graph = treeToGraph(filteredTree, style);
+      const filteredTree = filterHiddenNodes(tree, hiddenNodePaths);
+      const graph = treeToGraph(filteredTree || tree, style);
       const layouted = await buildLayout(graph.nodes, graph.edges, style);
       const beautifiedNodes = beautifyLayout(layouted.nodes, layouted.edges, style);
       setNodes(beautifiedNodes);
@@ -375,7 +395,7 @@ export const App = () => {
     } finally {
       setGenerating(false);
     }
-  }, []);
+  }, [hiddenNodePaths]);
 
   const handleBeautify = useCallback(() => {
     if (!nodes.length) {
@@ -394,6 +414,7 @@ export const App = () => {
     setJsonText(defaultJson);
     setNodeStyle(defaultNodeStyle);
     setCollapsedNodePaths([]);
+    setHiddenNodePaths([]);
   }, []);
 
   const handleNodeStyleChange = useCallback(
@@ -509,6 +530,8 @@ export const App = () => {
               onNodeStyleChange={handleNodeStyleChange}
               collapsedNodePaths={collapsedNodePaths}
               onCollapsedNodePathsChange={setCollapsedNodePaths}
+              hiddenNodePaths={hiddenNodePaths}
+              onHiddenNodePathsChange={setHiddenNodePaths}
             />
             <DiagramCanvas
               nodes={nodes}

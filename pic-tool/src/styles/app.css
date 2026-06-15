@@ -1462,6 +1462,19 @@ body,
   color: #b45309 !important;
 }
 
+/* ===== 隐藏状态的灰显与中划线样式 ===== */
+.outline-node-row.node-hidden {
+  opacity: 0.45 !important;
+  background-color: #f3f4f6 !important;
+  border-color: #d1d5db !important;
+  color: #9ca3af !important;
+}
+
+.outline-node-row.node-hidden span {
+  color: #9ca3af !important;
+  text-decoration: line-through !important;
+}
+
 
 
 
